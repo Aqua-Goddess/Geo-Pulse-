@@ -5,7 +5,7 @@ Data: 4,947 police-reported injury crashes in Tel Aviv-Yafo, 2020–2024 (Centra
 
 Independent prototype by Ranjana Majumdar. Not commissioned or endorsed by SAInnovation, any government body, Google or Waze. Historical records only: no predictions, no live data, no AI models.
 
-**Live demo:** https://ranjanamajumdar-ship-it.github.io/geopulse/ (the Google Maps view needs a key and is switched off in the public build).
+**Live demo:** https://aqua-goddess.github.io/Geo-Pulse-/ (the Google Maps view needs a key and is switched off in the public build).
 
 To update the live site: `VITE_GOOGLE_MAPS_KEY= npm run build`, then push the `dist` folder to the `gh-pages` branch.
 
