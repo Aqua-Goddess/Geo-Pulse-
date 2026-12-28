@@ -26,30 +26,33 @@ Deno.serve(async (req) => {
   if (recent.length >= 10) return json({ error: "rate_limited", message: "Too many route requests. Try again in a minute." }, 429, h);
   hits.set(ip, [...recent, now]);
 
-  let body: { mode?: string; from?: unknown; to?: unknown };
+  let body: { mode?: string; from?: unknown; to?: unknown; via?: unknown };
   try { body = await req.json(); } catch { return json({ error: "bad_request", message: "Invalid JSON" }, 400, h); }
   const profile = PROFILES[body.mode ?? ""];
-  if (!profile || !inBox(body.from) || !inBox(body.to)) return json({ error: "bad_request", message: "mode must be foot, bike or car; points must be in the Tel Aviv-Yafo area as [lon, lat]." }, 400, h);
+  const via = body.via === undefined ? [] : body.via; // optional waypoints between start and destination (at most 5)
+  if (!profile || !inBox(body.from) || !inBox(body.to) || !Array.isArray(via) || via.length > 5 || !via.every(inBox))
+    return json({ error: "bad_request", message: "mode must be foot, bike or car; start, destination and up to 5 waypoints must be in the Tel Aviv-Yafo area as [lon, lat]." }, 400, h);
 
   const r = await fetch(`${ORS}/${profile}/geojson`, {
     method: "POST",
     headers: { Authorization: key, "Content-Type": "application/json", Accept: "application/geo+json" },
-    body: JSON.stringify({ coordinates: [body.from, body.to], instructions: true, units: "m" }),
+    body: JSON.stringify({ coordinates: [body.from, ...via, body.to], instructions: true, units: "m" }),
   }).catch(() => null);
   if (!r) return json({ error: "upstream_unreachable", message: "Routing service could not be reached." }, 502, h);
   if (!r.ok) {
-    const msg = r.status === 429 ? "Routing service is busy (minute limit). Try again shortly." : r.status === 403 ? "Daily routing limit reached." : `Routing service returned ${r.status}.`;
-    return json({ error: "upstream_error", status: r.status, message: msg }, r.status === 429 ? 429 : 502, h);
+    const msg = r.status === 429 ? "Routing service is busy (minute limit). Try again shortly." : r.status === 403 ? "Daily routing limit reached."
+      : r.status === 404 || r.status === 400 ? "A point is too far from a road usable in this travel mode. Move it closer to a road and try again." : `Routing service returned ${r.status}.`;
+    return json({ error: "upstream_error", status: r.status, message: msg }, r.status === 429 ? 429 : r.status === 404 || r.status === 400 ? 422 : 502, h);
   }
   const g = await r.json();
   const f = g.features?.[0];
   if (!f) return json({ error: "no_route", message: "No route found between these places." }, 404, h);
-  const seg = f.properties.segments?.[0] ?? { steps: [] };
+  const segs: any[] = f.properties.segments ?? [];
   return json({
     line: f.geometry.coordinates,
     metres: f.properties.summary?.distance ?? 0,
     seconds: f.properties.summary?.duration ?? 0,
-    steps: (seg.steps ?? []).map((s: any) => ({ instruction: s.instruction, name: s.name, distance: s.distance, duration: s.duration, type: s.type, wayPoints: s.way_points })),
+    steps: segs.flatMap((sg) => sg.steps ?? []).map((s: any) => ({ instruction: s.instruction, name: s.name, distance: s.distance, duration: s.duration, type: s.type, wayPoints: s.way_points })),
     provider: "openrouteservice (HeiGIT), \u00a9 OpenStreetMap contributors",
   }, 200, h);
 });

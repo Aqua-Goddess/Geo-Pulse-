@@ -21,13 +21,14 @@ export async function searchPlaces(q: string, signal?: AbortSignal): Promise<Pla
 }
 
 const PROFILE = { car: "routed-car/route/v1/driving", foot: "routed-foot/route/v1/foot", bike: "routed-bike/route/v1/bike" } as const;
-export async function route(a: Place, b: Place, mode: Mode, signal?: AbortSignal): Promise<Route> {
+export async function route(a: Place, b: Place, mode: Mode, signal?: AbortSignal, via: [number, number][] = []): Promise<Route> {
   if (supabase) {
-    const { data, error } = await supabase.functions.invoke("route", { body: { mode, from: [a.lon, a.lat], to: [b.lon, b.lat] } });
+    const { data, error } = await supabase.functions.invoke("route", { body: { mode, from: [a.lon, a.lat], to: [b.lon, b.lat], ...(via.length ? { via } : {}) } });
     if (error) { const d = await (error as any).context?.json?.().catch(() => null); throw new Error(d?.message ?? "Routing service is unavailable"); }
     return { ...(data as Omit<Route, "profile">), profile: mode };
   }
-  const u = `https://routing.openstreetmap.de/${PROFILE[mode]}/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=false`;
+  const pts = [[a.lon, a.lat], ...via, [b.lon, b.lat]].map((p) => p.join(",")).join(";");
+  const u = `https://routing.openstreetmap.de/${PROFILE[mode]}/${pts}?overview=full&geometries=geojson&alternatives=false`;
   const r = await fetch(u, { signal });
   if (!r.ok) throw new Error(`Routing service returned ${r.status}`);
   const j = await r.json();
