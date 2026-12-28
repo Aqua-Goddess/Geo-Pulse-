@@ -25,6 +25,13 @@ function loadGoogle(onAuthFail: () => void): Promise<void> {
   return loader;
 }
 
+// The Google map currently on screen (null when the GeoPulse map is shown), so "the point under the cross" reads the visible map.
+export const shownGoogleMap: { current: any } = { current: null };
+/** Centre of whichever map is visible, plus whether street names can be read from the GeoPulse map. */
+export function visibleCentre(ml: { getCenter(): { lat: number; lng: number } } | null) {
+  const g = shownGoogleMap.current?.getCenter();
+  return g ? { lat: g.lat() as number, lng: g.lng() as number, google: true } : ml ? { ...ml.getCenter(), google: false } : null;
+}
 export function GoogleView({ fc, selectedKey, routeLine, onPick }: { fc: GeoJSON.FeatureCollection; selectedKey?: string; routeLine: Route | null; onPick: (p: Pick) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "nokey" | "error" | "auth">(KEY ? "loading" : "nokey");
@@ -64,11 +71,11 @@ export function GoogleView({ fc, selectedKey, routeLine, onPick }: { fc: GeoJSON
       await Promise.all([gm.importLibrary("maps"), gm.importLibrary("marker")]);
       if (gone || !el.current) return;
       const map = new gm.Map(el.current, { center: { lat: 32.0853, lng: 34.7818 }, zoom: 13, mapId: "DEMO_MAP_ID", colorScheme: gm.ColorScheme?.DARK ?? "DARK", disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: "greedy" });
-      g.current.map = map; if (import.meta.env.DEV) window.__gpGoogle = map;
+      g.current.map = map; shownGoogleMap.current = map; if (import.meta.env.DEV) window.__gpGoogle = map;
       map.addListener("idle", draw);
       setState("ready");
     }, () => !gone && setState("error"));
-    return () => { gone = true; g.current.markers.forEach((m) => (m.map = null)); g.current = { markers: [] }; };
+    return () => { gone = true; shownGoogleMap.current = null; g.current.markers.forEach((m) => (m.map = null)); g.current = { markers: [] }; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (state === "ready") draw(); }, [fc, selectedKey, state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

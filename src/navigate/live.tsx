@@ -4,6 +4,7 @@ import type { Map as MLMap } from "maplibre-gl";
 import { Icon } from "../ds/icons";
 import { StateMessage } from "../ds/components";
 import { nearbyStreetNames } from "../map/mapCore";
+import { visibleCentre } from "./GoogleView";
 import { CATEGORIES, CATEGORY_NAME, INCIDENT_NAME, VERIFICATION_HELP, VERIFICATION_NAME, citizenSession, friendlyError, supabase, type Category, type PublicIncident, type ReportEvent, type ReportRow } from "../services/backend";
 
 export const POLL_MS = 20_000;
@@ -58,7 +59,7 @@ export function ConnectedReportFlow({ map, testMode }: { map: MLMap | null; test
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [done, setDone] = useState<ReportRow | null>(null);
   const reset = () => { setDone(null); setStep(0); setCat(null); setLoc(null); setDesc(""); setErr(""); };
-  const fromMap = () => { if (!map) return; const c = map.getCenter(); setLoc({ cat, lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6), nearby: nearbyStreetNames(map, c).slice(0, 2).join(" & "), source: "map_pin", acc: null }); setStep(3); };
+  const fromMap = () => { const c = visibleCentre(map); if (!c) return; setLoc({ cat, lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6), nearby: c.google || !map ? "" : nearbyStreetNames(map, c).slice(0, 2).join(" & "), source: "map_pin", acc: null }); setStep(3); };
   const fromGps = () => navigator.geolocation?.getCurrentPosition(
     (p) => { setLoc({ cat, lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), nearby: "", source: "gps", acc: Math.round(p.coords.accuracy) }); setErr(""); setStep(3); },
     () => setErr("Location permission was not given. Place the cross on the map instead."), { enableHighAccuracy: true, timeout: 10000 });
@@ -98,7 +99,7 @@ export function ConnectedReportFlow({ map, testMode }: { map: MLMap | null; test
       {step === 2 && <>
         <p>Move the map so the cross sits on the spot, or use your current location.</p>
         <div className="crosshair" aria-hidden />
-        <button className="btn wide" onClick={fromMap} disabled={!map}><Icon.pin size={16} /> Use the point under the cross</button>
+        <button className="btn wide" onClick={fromMap}><Icon.pin size={16} /> Use the point under the cross</button>
         <button className="btn ghost wide" onClick={fromGps}><Icon.locate size={16} /> Use my current location (asks permission)</button>
         {err && <p className="muted" role="alert">{err}</p>}
         <button className="btn ghost" onClick={() => setStep(1)}>Back</button>

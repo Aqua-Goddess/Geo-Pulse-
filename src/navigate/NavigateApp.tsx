@@ -6,7 +6,7 @@ import { applyFilters, countBy, DEFAULT_FILTERS, recordsAt, share, toFeatures, t
 import type { Meta } from "../data/useData";
 import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
-import { GoogleView } from "./GoogleView";
+import { GoogleView, visibleCentre } from "./GoogleView";
 import { Journey, type Progress } from "./journey";
 import { ConnectedReportFlow, IncidentSheet, MyReports, statusClass, useIncidents } from "./live";
 import { backendReady, type PublicIncident } from "../services/backend";
@@ -244,7 +244,7 @@ function ReportFlow({ map }: { map: MLMap | null }) {
   const [cat, setCat] = useState<HazardCategory | null>(null);
   const [desc, setDesc] = useState("");
   const [done, setDone] = useState<CommunityReport | null>(null);
-  const pickCentre = () => { if (!map) return; const c = map.getCenter(); setLoc({ lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6), nearby: nearbyStreetNames(map, c).slice(0, 2).join(" & ") }); setStep(2); };
+  const pickCentre = () => { const c = visibleCentre(map); if (!c) return; setLoc({ lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6), nearby: c.google || !map ? "" : nearbyStreetNames(map, c).slice(0, 2).join(" & ") }); setStep(2); };
   if (done) return (
     <div className="sheet-body">
       <h2>Report sent for review</h2>
@@ -264,7 +264,7 @@ function ReportFlow({ map }: { map: MLMap | null }) {
       {step === 1 && <>
         <p>Move the map so the cross sits on the hazard, then confirm. Your own location is not used or stored.</p>
         <div className="crosshair" aria-hidden />
-        <button className="btn wide" onClick={pickCentre} disabled={!map}><Icon.pin size={16} /> Use the point under the cross</button>
+        <button className="btn wide" onClick={pickCentre}><Icon.pin size={16} /> Use the point under the cross</button>
       </>}
       {step === 2 && <>
         <p>What kind of hazard?</p>
