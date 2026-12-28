@@ -9,6 +9,8 @@ Independent prototype by Ranjana Majumdar. Not commissioned or endorsed by SAInn
 
 To update the live site: `VITE_GOOGLE_MAPS_KEY= npm run build`, then push the `dist` folder to the `gh-pages` branch.
 
+**Connected prototype (branch `dev/connected`):** in-app journey planning, shared citizen reporting and live review. Setup, architecture, tests and limitations: [docs/CONNECTED.md](docs/CONNECTED.md).
+
 ## Run it
 
 ```bash
