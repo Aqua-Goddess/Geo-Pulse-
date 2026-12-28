@@ -1,12 +1,14 @@
-# GeoPulse: final iteration (29 Dec 2026)
+# GeoPulse: final iteration and development freeze (29 Dec 2026)
+
+**GeoPulse — Mapping safety. Enabling accountability.** A participatory geospatial intelligence platform connecting citizens, communities and public authorities to identify, investigate and address road safety concerns through transparent, evidence-driven collaboration.
 
 GeoPulse is a participatory geospatial road safety and civic accountability platform connecting everyday road users, communities and public authorities. It is an independent product design and technical feasibility proposition, not commissioned or endorsed by SAInnovation, any government body, Google or Waze.
 
-- **GeoPulse Navigate**: citizen navigation and historical road safety awareness.
-- **GeoPulse Intelligence**: spatial analytics, investigation and institutional decision support.
-- **GeoPulse Civic**: community participation, transparent issue tracking and corrective action.
+- **GeoPulse Navigate — Awareness**: citizen navigation and historical road safety awareness.
+- **GeoPulse Intelligence — Intervention**: spatial analytics, investigation and institutional decision support.
+- **GeoPulse Civic — Accountability**: community participation, transparent issue tracking and corrective action.
 
-Live prototype: https://aqua-goddess.github.io/Geo-Pulse-/connected/ · Code: https://github.com/Aqua-Goddess/Geo-Pulse- (branch `dev/connected`)
+Live prototype: https://aqua-goddess.github.io/Geo-Pulse-/connected/ · Previous working version (fallback): https://aqua-goddess.github.io/Geo-Pulse-/connected-v1/ · Demo video: `docs/demo/geopulse-connected-demo.mp4` (1 min 55 s) · Code: https://github.com/Aqua-Goddess/Geo-Pulse- (branch `dev/connected`)
 Research sheets: `geopulse/02-infographics/16-competitive-positioning.html`, `17-product-ecosystem-civic.html`
 
 ## Five-minute demonstration script
@@ -15,16 +17,18 @@ Before you start: open two browser windows side by side. Left, a phone-sized win
 
 | Time | Step | Window | What to do | What to say |
 | --- | --- | --- | --- | --- |
-| 0:00 | Frame | Both | Show the launcher | "One verified crash record, three products: Navigate for road users, Civic for communities, Intelligence for authorities. Independent prototype; demonstration accounts only." |
-| 0:30 | 1. Plan a journey | Left | Journey → From *Habima Square* → To *Rabin Square* → Cycling → Plan route | "The route comes from openrouteservice through a server function, so the key never reaches the browser." |
-| 1:00 | 2. Historical context | Left | Point at the crash count, the severity row and a junction under *View →* | "Police-recorded injury crashes within 50 m, by severity, from the CBS file. This is the past, not a safety rating. Waze has crash-history alerts too, but its own help page says they are based on user reports and do not separate major from minor crashes." |
-| 1:45 | 3. Report a hazard | Left | Report → safety check → *Pedestrian crossing hazard* → place the cross → short description → Review → Submit | "No name, email or phone. Test mode labels it TEST so it never appears to the public as genuine." |
-| 2:15 | 4. Reviewer verifies | Right | Community observations → tick *Include TEST reports* → open the new row → type a reason → Verify | "The original is read-only. Verify stays disabled until a reason is written; the database, not the screen, enforces who can do this." |
-| 2:45 | 5. Assign | Right | Corrective action → *Demo: Walking and cycling* → action note → Assign | "A demonstration department. Nothing is sent to a real authority." |
-| 3:05 | 6. Citizen timeline | Left | Civic → open the issue | "The same record, now public: verification and resolution shown apart, age and latest update, neighbours can say 'I see this too', and nearby crashes as context, never as a cause." |
-| 3:35 | 7. Resolve | Right | Action note *"Evidence: kerb rebuilt, photo on file"* → In progress → Resolved | Watch the left window update without a reload. |
-| 4:05 | 8. Confirm or dispute | Left | *No, dispute it* → reason → Send; then on the right open **Disputed resolutions** → re-resolve; then left *Yes, it's fixed* | "Only the reporter can confirm or dispute. Every step is a new dated entry; nothing is overwritten." |
-| 4:40 | Close | Both | Show the competitive sheet | "Waze, Google and Apple Maps take reports; FixMyStreet and SeeClickFix track resolution. GeoPulse's proposition is to join these on official crash severity, GIS intelligence and a public accountability trail." |
+| 0:00 | Frame | Both | Launcher | "Mapping safety. Enabling accountability. Navigate for awareness, Civic for accountability, Intelligence for intervention. Independent prototype; institutions here are simulated." |
+| 0:25 | 1. Plan a ride | Left | Journey → *Habima Square* → *Rabin Square* → Cycling → Plan route | "Real routing from openrouteservice through a server function; the key never reaches the browser." |
+| 0:50 | 2. Crash history | Left | Severity row, then a junction under *View →*, then *← Back to journey* | "Police-recorded injury crashes within 50 m, from CBS. Waze also alerts on crash history, but from user reports and without severity." |
+| 1:20 | 3. Report | Left | Report → safety check → *Cycling infrastructure hazard* → cross on Derekh Namir & Arlosoroff → description → Submit | "No name or phone. Test mode labels it TEST." |
+| 1:50 | 4. Corroborate | Second phone | Civic → the issue → *Confirm hazard still exists* | "An independent confirmation, with its time. It helps prioritise; it is not verification." |
+| 2:15 | 5. Verify | Right | Include TEST reports → open the row → reason → Verify | "The database, not the screen, decides who can verify." |
+| 2:40 | 6. Department | Right | Acknowledged, then *Demo: Walking and cycling* → Assign | "A simulated department accepts responsibility. Nothing goes to a real authority." Watch the left update without a reload. |
+| 3:10 | 7. In progress | Right | Action note → In progress | |
+| 3:25 | 8. Resolve | Right | Evidence note → Resolved | "Resolution needs an evidence note." |
+| 3:45 | 9. Confirm or dispute | Left | *Yes, it's fixed* (or *No, dispute it*, which sends it to the Disputed queue) | "The community has the last word on whether it was fixed." |
+| 4:10 | 10. History | Both | Scroll the timeline and the crash context; show the reviewer's audit history | "Every step dated, with its role, reason and result. The original report never changes." |
+| 4:40 | Close | Both | Research sheet 16 | "Each capability exists somewhere; GeoPulse joins them on official crash data." |
 
 ## Implemented, simulated and unvalidated
 
@@ -39,7 +43,7 @@ Before you start: open two browser windows side by side. Left, a phone-sized win
 | Reporter confirms or disputes a resolution | Implemented | Reporter only, enforced in the database |
 | Community corroboration ("I see this too") | Implemented | Once per person, never on your own report |
 | Public issue list, detail and accountability timeline | Implemented | Location rounded to about 10 m; a citizen's own words shown only to them and staff |
-| Roles enforced by the database | Implemented | Row Level Security and checked functions; tested with 22 database tests |
+| Roles enforced by the database | Implemented | Row Level Security and checked functions; tested with 23 database tests |
 | Departments and reviewers | Simulated | Demonstration accounts and labels only; no real authority, nothing sent anywhere |
 | Demonstration mode | Simulated data | Test reports are labelled TEST and hidden from the public by default |
 | Live status sync between citizen and reviewer | Implemented and tested | Two separate browser sessions: the citizen's open issue page showed "Assigned" 1.2 s after the reviewer clicked, with no reload (Realtime). Other viewers refresh every 10 s |
@@ -51,11 +55,35 @@ Before you start: open two browser windows side by side. Left, a phone-sized win
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Database permissions and lifecycle (Postgres 17 + PostGIS, in-process) | `npm run test:db` | 22 / 22 pass: the 17 existing checks plus Civic permissions, confirm and dispute, corroboration, persistent listing after expiry, and timeline privacy |
+| Database permissions and lifecycle (Postgres 17 + PostGIS, in-process) | `npm run test:db` | 23 / 23 pass: the 17 existing checks plus Civic permissions, confirm and dispute (reporter and confirming community members), no duplicate confirmations, corroboration never changing verification, persistent listing after expiry, and timeline privacy |
 | Aggregation logic | `npm test` | Pass |
 | Type check and production build | `npx tsc --noEmit`, `npx vite build` | Pass |
 | Rendered app, existing features (Playwright, Chrome) | `npx playwright test` | 18 pass, 1 skipped (the offline-only report flow, which runs only without a backend) |
 | Two sessions: report, verify, status back to the phone | `tests/connected.spec.ts` | Pass |
-| Three sessions: citizen, neighbour and reviewer, all eight demo steps | `tests/connected.spec.ts` | Pass; live update measured at 1.2 s with no reload |
+| Three sessions: citizen, neighbour and reviewer, all eight demo steps | `tests/connected.spec.ts` | Pass; live update measured at 0.8 s with no reload |
 
 Not tested: the Google Maps view shows historical crashes only, not Civic issues; Civic markers appear on the GeoPulse map. Every test run adds TEST reports to the database; they are hidden from the public by default.
+
+## Competitive positioning
+
+Google Maps, Apple Maps and Waze already let drivers report crashes and hazards; Waze already alerts drivers to roads with a history of crashes and partners with cities through Waze for Cities, a free data-sharing partnership. FixMyStreet and SeeClickFix already route civic reports to councils and track them to resolution. None of these capabilities is unique to GeoPulse on its own. GeoPulse's proposed differentiation is their combination in one road safety-focused, participatory geospatial intelligence ecosystem: official police-recorded crash severity (Waze's crash history is based on user reports and does not separate major from minor crashes), GIS investigation for authorities, walking and cycling as first-class journeys, and a public accountability trail that keeps verification and resolution separate. Sources and method: research sheet 16.
+
+## Final refinement (freeze)
+
+- **Civic issue page:** status grid (verification, resolution, responsible department marked Simulated); a prominent "Confirm hazard still exists" action for eligible community members, once per person, with the number of independent confirmations and the latest confirmation time; confirmations never change verification; people who confirmed a hazard, as well as the reporter, can confirm or dispute a resolution.
+- **Accountability timeline:** every event shows the action, date and time, role or department, the reason or evidence note, and the resulting status; an empty state explains what the issue is waiting for.
+- **Historical context:** total crashes nearby, fatal, severe and light breakdown, distance (50 m) and period (2020–2024), the required disclaimer, and an expandable "About this data" with method and source.
+- **Reliability:** when WebGL is unavailable, both maps show a clear message and the rest of the app keeps working.
+- **Design system:** Avenir type scale and Carbon spacing tokens, set centrally (see DESIGN-TOKENS.md).
+
+## Live synchronisation (tested 29 Dec 2026, separate browser sessions)
+
+| Check | Result |
+| --- | --- |
+| A new report appears in the reviewer queue | Works (Realtime) |
+| Community confirmations update on the reporter's open issue page | Works (within the 10-second refresh) |
+| Verification reaches the citizen | Works without a reload |
+| Corrective action appears in the timeline | Works without a reload; "Assigned" appeared 0.8 s after the reviewer's click |
+| Resolution and dispute events | Work in both directions; disputes appear in the reviewer's Disputed queue |
+
+Instant updates reach the reporter's own issue (and staff) through Realtime; everyone else sees changes within 10 seconds through the refresh. No status change requires a manual reload.
