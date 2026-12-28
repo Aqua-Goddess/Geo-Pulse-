@@ -9,17 +9,18 @@ const db = await PGlite.create({ extensions: { postgis } });
 await db.exec(`
   create role anon nologin; create role authenticated nologin;
   create schema auth; create schema extensions;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth, extensions to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ["0001_reports.sql", "0004_civic.sql", "0005_civic_refine.sql", "0006_departments.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+for (const f of ["0001_reports.sql", "0004_civic.sql", "0005_civic_refine.sql", "0006_departments.sql", "0007_command.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 
 const U = { citizenA: "00000000-0000-0000-0000-00000000000a", citizenB: "00000000-0000-0000-0000-00000000000b", citizenC: "00000000-0000-0000-0000-00000000000c", citizenD: "00000000-0000-0000-0000-00000000000d",
-  officer: "00000000-0000-0000-0000-0000000000f1", reviewer: "00000000-0000-0000-0000-0000000000e1", admin: "00000000-0000-0000-0000-0000000000ad" };
+  officer: "00000000-0000-0000-0000-0000000000f1", reviewer: "00000000-0000-0000-0000-0000000000e1", reviewer2: "00000000-0000-0000-0000-0000000000e2", citizenE: "00000000-0000-0000-0000-00000000000e", newstaff: "00000000-0000-0000-0000-0000000000a1", admin: "00000000-0000-0000-0000-0000000000ad" };
 await db.exec(`insert into auth.users values ${Object.values(U).map((u) => `('${u}')`).join(",")};
-  insert into public.user_roles values ('${U.officer}','officer'), ('${U.reviewer}','reviewer'), ('${U.admin}','admin');`);
+  insert into public.user_roles values ('${U.officer}','officer'), ('${U.reviewer}','reviewer'), ('${U.reviewer2}','reviewer'), ('${U.admin}','admin');
+  update auth.users set email = 'u' || right(id::text, 2) || '@example.com';`);
 
 let pass = 0, fail = 0;
 async function as<T>(who: keyof typeof U | "anon", fn: () => Promise<T>): Promise<T> {
@@ -96,7 +97,7 @@ await t("reviewer: reason is mandatory; verify records previous status; original
     await denied(() => q(`select public.review_report($1,'incident','active','on site')`, [A.id]), /Only verified/);
     const ev = (await q(`select * from public.review_report($1,'verification','verified','Confirmed by second report and photo')`, [A.id]))[0];
     assert.equal(ev.prev_status, "plausible"); assert.equal(ev.new_status, "verified"); assert.equal(ev.actor_id, U.reviewer);
-    await denied(() => q(`select public.review_report($1,'verification','verified','again')`, [A.id]), /already verified/);
+    await denied(() => q(`select public.review_report($1,'verification','verified','again')`, [A.id]), /already recorded verified/);
     await q(`select public.review_report($1,'incident','active','Crew dispatched')`, [A.id]);
   });
   const after = (await q(`select to_jsonb(r) j from public.reports r where id = $1`, [A.id]))[0].j;
@@ -247,6 +248,71 @@ await t("civic refine: a community member who confirmed the hazard can dispute o
     assert.equal((await q(`select can_respond from public.civic_issues(true) where id = $1`, [A.id]))[0].can_respond, false);
     await denied(() => q(`select public.citizen_respond($1,false,'not fixed')`, [A.id]), /Only the reporter or people who confirmed/);
   });
+});
+
+// ── GeoPulse Command (0007) ──
+let E: any;
+await t("multi-level: counts distinct reviewers; repeats refused; conflicts shown, not out-voted", async () => {
+  E = await as("citizenE", () => ins("signals", 32.07, 34.78, "Signal stuck on red"));
+  const lvl = async () => (await q(`select verification, verification_level from public.report_state where id = $1`, [E.id]))[0];
+  await as("reviewer", () => rv(E.id, "verification", "verified", "Seen on camera"));
+  assert.deepEqual(await lvl(), { verification: "verified", verification_level: 1 });
+  await as("reviewer", () => denied(() => rv(E.id, "verification", "verified", "again"), /already recorded verified/));
+  assert.equal((await lvl()).verification_level, 1, "repeat submissions do not raise the count");
+  await as("reviewer2", () => rv(E.id, "verification", "verified", "Confirmed on site"));
+  assert.equal((await lvl()).verification_level, 2);
+  await as("admin", () => rv(E.id, "verification", "nullified", "Signal works when tested"));
+  assert.deepEqual(await lvl(), { verification: "conflicting", verification_level: 2 }, "a 2-to-1 majority is not treated as truth");
+  await as("reviewer", () => denied(() => rv(E.id, "resolution", "acknowledged", "seen"), /conflicting report cannot/));
+  await as("admin", () => rv(E.id, "verification", "verified", "Re-tested at peak hour: fault confirmed"));
+  assert.deepEqual(await lvl(), { verification: "verified", verification_level: 3 });
+});
+await t("policy: only the super admin sets required verifications; every change is logged and permanent", async () => {
+  await as("reviewer", () => denied(() => q(`select public.set_verification_policy('pothole', 2, 'raise bar')`), /super administrator/));
+  await as("admin", () => q(`select public.set_verification_policy('pothole', 2, 'Potholes need two reviewers')`));
+  assert.equal((await q(`select public.required_reviews('pothole') n`))[0].n, 2);
+  assert.equal((await q(`select public.required_reviews('signals') n`))[0].n, 1, "default is one");
+  const g = await q(`select * from public.governance_events where kind = 'policy'`); assert.equal(g[0].old_value, "1"); assert.equal(g[0].new_value, "2");
+  await denied(() => q(`delete from public.governance_events`), /cannot be changed/);
+});
+await t("roles: super admin grants and removes roles with a reason; others cannot; the last admin cannot be removed", async () => {
+  await db.exec(`update auth.users set email = 'new.staff@example.com' where id = '${U.newstaff}'`);
+  await as("reviewer", () => denied(() => q(`select public.set_staff_role('new.staff@example.com', 'reviewer', 'promote')`), /super administrator/));
+  await as("admin", async () => {
+    await q(`select public.set_staff_role('new.staff@example.com', 'reviewer', 'Joins the review team')`);
+    await q(`select public.set_staff_role('new.staff@example.com', null, 'Left the review team')`);
+    await denied(() => q(`select public.set_staff_role($1, 'reviewer', 'step down')`, [`u${U.admin.slice(-2)}@example.com`]), /at least one super administrator/);
+  });
+  assert.equal((await q(`select count(*)::int n from public.governance_events where kind = 'role'`))[0].n, 2);
+  assert.equal((await q(`select count(*)::int n from public.user_roles where user_id = $1`, [U.newstaff]))[0].n, 0);
+});
+await t("review requests: assigned to a reviewer, pending until that reviewer assesses; internal, not public", async () => {
+  await as("officer", () => denied(() => q(`select public.request_review($1, null, 'check')`, [E.id]), /super administrator/));
+  await as("admin", () => q(`select public.request_review($1, $2, 'Please assess independently')`, [D.id, `u${U.reviewer2.slice(-2)}@example.com`]));
+  let row = await as("admin", () => q(`select open_request, assignee_email from public.command_reports(true) where id = $1`, [D.id]));
+  assert.equal(row[0].open_request, true); assert.equal(row[0].assignee_email, `u${U.reviewer2.slice(-2)}@example.com`);
+  let me = (await as("admin", () => q(`select pending, assigned from public.command_roster() where user_id = $1`, [U.reviewer2])))[0];
+  assert.deepEqual(me, { pending: 1, assigned: 1 });
+  await as("reviewer2", () => rv(D.id, "verification", "verified", "Independent check done"));
+  row = await as("admin", () => q(`select open_request from public.command_reports(true) where id = $1`, [D.id]));
+  assert.equal(row[0].open_request, false);
+  me = (await as("admin", () => q(`select pending from public.command_roster() where user_id = $1`, [U.reviewer2])))[0];
+  assert.equal(me.pending, 0);
+  const pub = await as("citizenB", () => q(`select kind from public.civic_timeline($1)`, [D.id]));
+  assert.ok(!pub.some((e: any) => e.kind === "review_request"), "review requests stay internal");
+});
+await t("command views: super admin only; no reporter identifiers; citizens anonymous in the audit", async () => {
+  await as("reviewer", () => denied(() => q(`select * from public.command_reports(true)`), /super administrator/));
+  await as("officer", () => denied(() => q(`select * from public.command_audit(50)`), /super administrator/));
+  await as("anon", () => denied(() => q(`select * from public.command_roster()`), /permission denied/));
+  const rows = await as("admin", () => q(`select * from public.command_reports(true)`));
+  assert.ok(rows.length > 0); assert.ok(!("reporter_id" in rows[0]), "reporter identifiers are not returned");
+  assert.ok(rows.every((r: any) => r.reporter_type === "Citizen (anonymous)" || r.reporter_type === "Staff"));
+  const audit = await as("admin", () => q(`select * from public.command_audit(500)`));
+  assert.ok(audit.some((a: any) => a.kind === "role_change"));
+  assert.ok(audit.filter((a: any) => a.kind === "submission").every((a: any) => a.actor === "Citizen (anonymous)"));
+  assert.ok(!audit.some((a: any) => String(a.actor).includes(U.citizenA)), "no citizen ids in the audit");
+  await as("admin", () => denied(() => q(`update public.reports set description = 'edited' where id = $1`, [E.id]), /permission denied|cannot be changed/));
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
