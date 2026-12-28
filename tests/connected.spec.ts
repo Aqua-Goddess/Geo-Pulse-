@@ -86,7 +86,7 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await p.locator(`[data-issue^="${ref}"]`).click({ timeout: 30_000 });
   await expect(p.getByRole("heading", { name: "Pedestrian crossing hazard" })).toBeVisible();
   await expect(p.getByText("Reported by a GeoPulse user")).toBeVisible();
-  await expect(p.getByText(/within 50 m of this point, 2020–2024/)).toBeVisible();
+  await expect(p.getByText("within 50 m · 2020–2024")).toBeVisible();
   await expect(p.getByText("do not establish that the reported hazard caused these crashes")).toBeVisible();
   await expect(p.getByText("About this data")).toBeVisible();
 
