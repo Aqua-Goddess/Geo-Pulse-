@@ -9,14 +9,18 @@
     "preview": "vite preview --port 5181",
     "data": "../geopulse/.venv/bin/python pipeline/build_data.py && ../geopulse/.venv/bin/python pipeline/test_data.py",
     "test": "node --experimental-strip-types src/data/aggregate.test.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:db": "node --experimental-strip-types supabase/tests/db.test.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "maplibre-gl": "^4.7.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-postgis": "^0.3.4",
     "@playwright/test": "^1.66.1",
     "@types/geojson": "^7946.0.16",
     "@types/react": "^18.3.12",
