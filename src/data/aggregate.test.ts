@@ -24,7 +24,7 @@ const y24 = bySeverity(applyFilters(all, { ...every, years: [2024] }));
 ok("2024: 13 fatal, 185 severe, 384 light", y24["1"] === 13 && y24["2"] === 185 && y24["3"] === 384);
 
 // ---------- additional aggregation tests ----------
-import { crashesNearRoute, distanceToLine, junctionSummaries, recordsAt, byYearSeverity, share } from "./aggregate.ts";
+import { crashesNearRoute, distanceToLine, locateOnLine, junctionSummaries, recordsAt, byYearSeverity, share } from "./aggregate.ts";
 const js = junctionSummaries(applyFilters(all, every));
 ok("junction summaries: 868 junctions totalling the junction-placed crashes", js.length === 868 && js.reduce((n, j) => n + j.total, 0) === placement(applyFilters(all, every)).junction);
 ok("junction ranking ordered by recorded fatal + severe", js.every((j, i) => i === 0 || js[i - 1].serious >= j.serious));
@@ -35,6 +35,8 @@ ok("share() rounds to one decimal: 1,265 / 4,947 = 25.6%", share(1265, 4947) ===
 // geometry: a point 0.001° north of an east–west segment at lat 32.08 is ~111 m away
 const d = distanceToLine(32.081, 34.78, [[34.77, 32.08], [34.79, 32.08]]);
 ok("distanceToLine ≈ 111 m", Math.abs(d - 111.2) < 1);
+const loc = locateOnLine(32.081, 34.78, [[34.77, 32.08], [34.79, 32.08]]);
+ok("locateOnLine: halfway along a ~1.89 km line, 111 m off it", Math.abs(loc.along - loc.total / 2) < 1 && Math.abs(loc.total - 1887) < 5 && Math.abs(loc.dist - 111.2) < 1);
 ok("crashesNearRoute finds only exact points, all within the buffer", crashesNearRoute(all, [[34.77, 32.08], [34.79, 32.08]], 50).every((c) => c.lat !== null && distanceToLine(c.lat!, c.lon!, [[34.77, 32.08], [34.79, 32.08]]) <= 50));
 const wet = applyFilters(all, { ...every, attrs: { surface: "2" } });
 ok("attribute filter (wet surface) returns only wet-surface records", wet.length > 0 && wet.every((c) => c.surface === "2"));

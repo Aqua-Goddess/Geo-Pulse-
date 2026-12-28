@@ -8,11 +8,13 @@ import { KEYS, useLocal, type CommunityReport } from "../store/local";
 import { IntelProvider, type Screen } from "./state";
 import SafetyMap from "./SafetyMap";
 import ErrorBoundary from "../ds/ErrorBoundary";
+import { backendReady } from "../services/backend";
 
 const Overview = lazy(() => import("./Overview"));
 const Analysis = lazy(() => import("./Analysis"));
 const Investigations = lazy(() => import("./Investigations"));
 const Community = lazy(() => import("./Community"));
+const Monitor = lazy(() => import("./Monitor"));
 const Reports = lazy(() => import("./Reports"));
 const DataMethod = lazy(() => import("./DataMethod"));
 
@@ -34,7 +36,7 @@ export default function IntelApp({ crashes, meta, route }: { crashes: Crash[]; m
           {NAV.map(([k, name, Ic]) => (
             <a key={k} className="navbtn" href={`#/intel/${k}`} aria-current={screen === k ? "page" : undefined} aria-label={name}>
               <Ic size={20} /><span className="tip">{name}</span>
-              {k === "community" && pending > 0 && <span className="dot" aria-label={`${pending} pending`}>{pending}</span>}
+              {k === "community" && !backendReady && pending > 0 && <span className="dot" aria-label={`${pending} pending`}>{pending}</span>}
             </a>
           ))}
           <div className="spacer" />
@@ -47,7 +49,7 @@ export default function IntelApp({ crashes, meta, route }: { crashes: Crash[]; m
                 {screen === "overview" && <Overview />}
                 {screen === "analysis" && <Analysis sub={route[1]} />}
                 {screen === "investigations" && <Investigations openId={route[1]} />}
-                {screen === "community" && <Community />}
+                {screen === "community" && (backendReady ? <Monitor /> : <Community />)}
                 {screen === "reports" && <Reports />}
                 {screen === "data" && <DataMethod />}
               </div>

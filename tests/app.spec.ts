@@ -9,14 +9,16 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(errors, "no console or page errors").toEqual([]));
 
+// waits for the style and GeoPulse layers, not m.loaded(), which also waits for every third-party basemap tile
 async function mapReady(page: Page) {
-  await page.waitForFunction(() => { const m = (window as any).__gpMap; return m && m.loaded() && m.getLayer("gp-junctions"); }, null, { timeout: 30_000 });
+  await page.waitForFunction(() => { const m = (window as any).__gpMap; return m && m.isStyleLoaded() && m.getLayer("gp-junctions"); }, null, { timeout: 30_000 });
 }
 /** Zooms to central Tel Aviv and clicks the junction with the most rendered crashes; returns its key and count. */
 async function clickTopJunction(page: Page) {
   return page.evaluate(async () => {
     const m = (window as any).__gpMap; m.jumpTo({ center: [34.7818, 32.0735], zoom: 16 });
-    await new Promise((r) => m.once("idle", r));
+    // wait for GeoPulse junctions to render, not "idle" (which also waits for every third-party basemap tile)
+    for (let i = 0; i < 100 && !m.queryRenderedFeatures({ layers: ["gp-junctions"] }).length; i++) await new Promise((r) => setTimeout(r, 100));
     const f = m.queryRenderedFeatures({ layers: ["gp-junctions"] }).sort((a: any, b: any) => b.properties.count - a.properties.count)[0];
     const p = m.project(f.geometry.coordinates); m.fire("click", { point: p, lngLat: m.unproject(p), originalEvent: {} });
     return { key: String(f.properties.key), count: f.properties.count as number };
@@ -137,8 +139,8 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.getByRole("option", { name: /Habima/ }).click();
   await page.getByLabel("To: search a destination").fill("Rabin"); await page.getByRole("button", { name: "Search" }).nth(1).click();
   await page.getByRole("option", { name: /Rabin/ }).click();
-  await page.getByRole("button", { name: "Preview route" }).click();
-  await expect(page.getByText(/injury crashes recorded within 50 m of this route/)).toBeVisible();
+  await page.getByRole("button", { name: "Plan route" }).click();
+  await expect(page.getByText(/injury crashes recorded within 50 m of the route/)).toBeVisible();
   const shown = Number(await page.locator(".big-stat .v").textContent());
   const expected = await page.evaluate(async () => {
     const { crashesNearRoute, decode } = await import("/src/data/aggregate.ts");
@@ -147,8 +149,8 @@ test("journey preview uses the routing response and counts crashes near the rout
   });
   expect(shown).toBe(expected);
   expect(shown).toBeGreaterThan(0);
-  await expect(page.getByText(/1\.1 km · about 4 min/)).toBeVisible();
-  const href = await page.getByRole("link", { name: "Open directions in Google Maps" }).getAttribute("href");
+  await expect(page.getByText(/^1\.1 km · 4 min/)).toBeVisible();
+  const href = await page.getByRole("link", { name: "Open in Google Maps instead" }).getAttribute("href");
   expect(href).toContain("https://www.google.com/maps/dir/?api=1");
   expect(href).toContain("destination=32.0809%2C34.7806");
   // travel mode: walking is the default; switching re-requests the real routing profile and updates the Google handoff
@@ -157,7 +159,7 @@ test("journey preview uses the routing response and counts crashes near the rout
   for (const [name, profile, tm] of [["Cycling", "routed-bike", "bicycling"], ["Driving", "routed-car", "driving"]]) {
     const req = page.waitForRequest((r) => r.url().includes(`routing.openstreetmap.de/${profile}/`));
     await page.getByRole("button", { name }).click(); await req;
-    await expect(page.getByRole("link", { name: "Open directions in Google Maps" })).toHaveAttribute("href", new RegExp(`travelmode=${tm}`));
+    await expect(page.getByRole("link", { name: "Open in Google Maps instead" })).toHaveAttribute("href", new RegExp(`travelmode=${tm}`));
     expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected); // same historical records for every mode
   }
 });

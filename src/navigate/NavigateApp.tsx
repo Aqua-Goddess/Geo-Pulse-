@@ -2,14 +2,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import maplibregl from "maplibre-gl";
-import { applyFilters, countBy, crashesNearRoute, DEFAULT_FILTERS, junctionSummaries, recordsAt, share, toFeatures, type Crash, type Filters } from "../data/aggregate";
+import { applyFilters, countBy, DEFAULT_FILTERS, recordsAt, share, toFeatures, type Crash, type Filters } from "../data/aggregate";
 import type { Meta } from "../data/useData";
 import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
 import { GoogleView } from "./GoogleView";
-import { fmt, StateMessage } from "../ds/components";
-import { addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData, setSelected, TA_BOUNDS } from "../map/mapCore";
-import { googleMapsUrl, route as getRoute, searchPlaces, type Mode, type Place, type Route } from "../services/geo";
+import { Journey, type Progress } from "./journey";
+import { ConnectedReportFlow, IncidentSheet, MyReports, statusClass, useIncidents } from "./live";
+import { backendReady, type PublicIncident } from "../services/backend";
+import type { Sev } from "../data/aggregate";
+import { fmt } from "../ds/components";
+import { addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData, setSelected, SEV_HEX, TA_BOUNDS } from "../map/mapCore";
+import { googleMapsUrl, searchPlaces, type Place, type Route } from "../services/geo";
 import { HAZARDS, KEYS, nowIso, uid, useLocal, type CommunityReport, type HazardCategory, type SavedPlace } from "../store/local";
 
 type Tab = "map" | "journey" | "report" | "saved" | "about";
@@ -31,7 +35,12 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const [me, setMe] = useState<Place | null>(null);
   const [geoMsg, setGeoMsg] = useState("");
   const [basemap, setBasemap] = useLocal<"geopulse" | "google">("navigate-basemap", "geopulse");
-  const rows = useMemo(() => applyFilters(crashes, VIEWS[viewKey]), [crashes, viewKey]);
+  const [layers, setLayers] = useLocal("navigate-layers", { sev: { "1": true, "2": true, "3": true } as Record<Sev, boolean>, density: true, incidents: true, test: false });
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [incident, setIncident] = useState<PublicIncident | null>(null);
+  const [progress, setProgress] = useState<Progress>(null);
+  const live = useIncidents(layers.test);
+  const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
   const fc = useMemo(() => toFeatures(rows), [rows]);
 
   useEffect(() => {
@@ -49,18 +58,47 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       map.addLayer({ id: "gp-route", type: "line", source: "gp-route", paint: { "line-color": "#c2812f", "line-width": 5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } }, "gp-junctions");
       map.addSource("gp-pins", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "gp-pins", type: "circle", source: "gp-pins", paint: { "circle-radius": 7, "circle-color": ["match", ["get", "role"], "me", "#ecebe6", "#c2812f"], "circle-stroke-color": "#0b0c0a", "circle-stroke-width": 2 } });
+      map.addSource("gp-route-passed", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "gp-route-passed", type: "line", source: "gp-route-passed", paint: { "line-color": "#8d8b80", "line-width": 5 }, layout: { "line-cap": "round" } }, "gp-junctions");
+      // Reported incidents: ochre "!" markers, visually separate from the blue historical severity ramp
+      map.addSource("gp-incidents", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "gp-incidents", type: "circle", source: "gp-incidents", paint: {
+        "circle-radius": ["case", ["get", "faded"], 7, 11],
+        "circle-color": ["match", ["get", "cls"], "verified", "#c2812f", "resolved", "#474c3f", "#0b0c0a"],
+        "circle-stroke-color": ["match", ["get", "cls"], "verified", "#0b0c0a", "rejected", "#8d8b80", "resolved", "#b9b7ac", "#c2812f"],
+        "circle-stroke-width": ["match", ["get", "cls"], "pending", 3, 2], "circle-opacity": ["case", ["get", "faded"], 0.6, 1], "circle-stroke-opacity": ["case", ["get", "faded"], 0.6, 1] } });
+      map.addLayer({ id: "gp-incidents-glyph", type: "symbol", source: "gp-incidents", layout: { "text-field": ["case", ["get", "test"], "T", ["==", ["get", "cls"], "resolved"], "✓", "!"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "faded"], 10, 14], "text-allow-overlap": true },
+        paint: { "text-color": ["match", ["get", "cls"], "verified", "#0b0c0a", "rejected", "#8d8b80", "#ecebe6"] } });
+      map.addSource("gp-me", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "gp-me", type: "circle", source: "gp-me", paint: { "circle-radius": 8, "circle-color": "#ecebe6", "circle-stroke-color": "#2370cd", "circle-stroke-width": 3 } });
       setReady(true);
       map.on("click", (e) => {
+        const inc = map.queryRenderedFeatures(e.point, { layers: ["gp-incidents"] })[0];
+        if (inc) { setIncident(JSON.parse(inc.properties.json)); return; }
         const f = map.queryRenderedFeatures(e.point, { layers: ["gp-junctions", "gp-points"] })[0];
         if (!f) return;
         const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates;
         setView({ kind: f.properties.kind, key: String(f.properties.key), lat, lon, names: nearbyStreetNames(map, { lng: lon, lat }) });
       });
-      map.on("mousemove", (e) => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["gp-junctions", "gp-points"] }).length ? "pointer" : ""; });
+      map.on("mousemove", (e) => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["gp-junctions", "gp-points", "gp-incidents"] }).length ? "pointer" : ""; });
     });
     return () => { setReady(false); mapRef.current = null; safeRemove(map); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready && mapRef.current) setCrashData(mapRef.current, fc); }, [fc, ready]);
+  useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density ? "visible" : "none"); }, [layers.density, ready]);
+  useEffect(() => {
+    const m = mapRef.current; if (!ready || !m) return;
+    const list = layers.incidents ? live.list : [];
+    (m.getSource("gp-incidents") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: list.map((i) => ({ type: "Feature", properties: { cls: statusClass(i), faded: i.verification === "nullified" || i.verification === "expired_unverified" || i.incident === "cleared", test: i.is_test, json: JSON.stringify(i) }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } })) });
+  }, [live.list, layers.incidents, ready]);
+  useEffect(() => {
+    const m = mapRef.current; if (!ready || !m) return;
+    (m.getSource("gp-me") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: progress ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [progress.lon, progress.lat] } }] : [] });
+    let passed: [number, number][] = [];
+    if (progress && routeLine) { let run = 0; passed = [routeLine.line[0]]; for (let i = 1; i < routeLine.line.length; i++) { const [a, b] = [routeLine.line[i - 1], routeLine.line[i]]; const d = Math.hypot((b[0] - a[0]) * 94300, (b[1] - a[1]) * 111200); if (run + d > progress.along) { const t = (progress.along - run) / (d || 1); passed.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); break; } run += d; passed.push(b); } }
+    (m.getSource("gp-route-passed") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: passed.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: passed } }] : [] });
+    if (progress) m.easeTo({ center: [progress.lon, progress.lat], duration: 400 });
+  }, [progress, routeLine, ready]);
   useEffect(() => { const m = mapRef.current; if (!ready || !m) return; setSelected(m, view); if (view) m.easeTo({ center: [view.lon, view.lat], zoom: Math.max(m.getZoom(), 15.5), padding: { top: 0, bottom: 300, left: 0, right: 0 }, duration: 450 }); }, [view, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
@@ -90,24 +128,40 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       {tab === "map" && (
         <div className="nav-fabs">
           <button className="fab gm-toggle" aria-pressed={basemap === "google"} aria-label={basemap === "google" ? "Switch to the GeoPulse map" : "Switch to Google Maps view"} onClick={() => setBasemap(basemap === "google" ? "geopulse" : "google")}><Icon.layers size={20} /><span>{basemap === "google" ? "GeoPulse" : "Google"}</span></button>
+          <button className="fab" aria-label="Map layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}><Icon.filter size={20} /></button>
           <button className="fab" aria-label="Show all of Tel Aviv-Yafo" hidden={basemap === "google"} onClick={() => mapRef.current?.fitBounds(TA_BOUNDS, { padding: 40 })}><Icon.home size={20} /></button>
           <button className="fab" aria-label="Use my location (asks permission)" onClick={locate} hidden={basemap === "google"}><Icon.locate size={20} /></button>
         </div>
       )}
 
-      <section className={`sheet ${tab === "map" && !view ? "peek" : ""}`} aria-label="Details">
+      {tab === "map" && layersOpen && (
+        <div className="nav-layers" role="dialog" aria-label="Map layers">
+          <div className="label">Recorded crashes 2020–2024 (CBS)</div>
+          {(["1", "2", "3"] as Sev[]).map((k) => <label key={k} className="check"><input type="checkbox" checked={layers.sev[k]} onChange={(e) => setLayers({ ...layers, sev: { ...layers.sev, [k]: e.target.checked } })} /><span className="sw" style={{ background: SEV_HEX[k] }} /><span>{{ "1": "Fatal", "2": "Severe injury", "3": "Light injury" }[k]}</span></label>)}
+          <label className="check"><input type="checkbox" checked={layers.density} onChange={(e) => setLayers({ ...layers, density: e.target.checked })} /><span className="sw ramp" /><span>Concentration (density shading)</span></label>
+          <p className="muted">Shading shows where recorded crashes cluster. It is not a risk rating or a statistical hotspot test.</p>
+          <div className="label live-tag">Reported to GeoPulse (last 48 h)</div>
+          {backendReady ? <>
+            <label className="check"><input type="checkbox" checked={layers.incidents} onChange={(e) => setLayers({ ...layers, incidents: e.target.checked })} /><span className="sw inc">!</span><span>Community reports {live.state === "error" ? "(unavailable)" : live.state === "loading" ? "(loading…)" : `(${live.list.length})`}</span></label>
+            <ul className="inc-key"><li><span className="sw inc pending">!</span>Plausible, not verified</li><li><span className="sw inc verified">!</span>Verified active</li><li><span className="sw inc resolved">✓</span>Cleared</li><li><span className="sw inc rejected">!</span>Expired or nullified</li></ul>
+            <label className="check"><input type="checkbox" checked={layers.test} onChange={(e) => setLayers({ ...layers, test: e.target.checked })} /><span className="sw inc">T</span><span>Test mode: show and send TEST reports</span></label>
+          </> : <p className="muted">Shared reporting is not connected in this version.</p>}
+        </div>
+      )}
+      <section className={`sheet ${tab === "map" && !view && !incident ? "peek" : ""}`} aria-label="Details">
         <div className="handle" aria-hidden />
-        {tab === "map" && !view && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
+        {tab === "map" && incident && <IncidentSheet i={incident} onClose={() => setIncident(null)} />}
+        {tab === "map" && !view && !incident && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} />}
-        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); nav("map"); }} />}
-        {tab === "report" && <ReportFlow map={mapRef.current} />}
+        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
+        {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
         {tab === "saved" && <Saved onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
         {tab === "about" && <About meta={meta} total={crashes.length} />}
       </section>
 
       <nav className="tabbar" aria-label="GeoPulse Navigate">
         {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["saved", "Saved", Icon.star], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
-          <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => k !== "map" && setView(null)}><Ic size={22} /><span>{n}</span></a>
+          <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
         ))}
       </nav>
     </div>
@@ -179,39 +233,6 @@ function PlaceSearch({ onPick, placeholder = "Search a place in Tel Aviv-Yafo", 
   );
 }
 
-function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine, onOpenPlace }: { crashes: Crash[]; me: Place | null; onLocate: () => void; geoMsg: string; routeLine: Route | null; setRouteLine: (r: Route | null, a: Place | null, b: Place | null) => void; onOpenPlace: (v: View) => void }) {
-  const [a, setA] = useState<Place | null>(me); const [b, setB] = useState<Place | null>(null); const [mode, setMode] = useState<Mode>("foot");
-  const [state, setState] = useState<"idle" | "busy" | "error">("idle"); const [err, setErr] = useState("");
-  useEffect(() => { if (me && !a) setA(me); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
-  const near = useMemo(() => (routeLine ? crashesNearRoute(crashes, routeLine.line, 50) : []), [routeLine, crashes]);
-  const spots = useMemo(() => junctionSummaries(near).slice(0, 5), [near]);
-  const plan = async (m: Mode = mode) => { if (!a || !b) return; setState("busy"); setErr(""); try { setRouteLine(await getRoute(a, b, m), a, b); setState("idle"); } catch (e) { setState("error"); setErr((e as Error).message); setRouteLine(null, a, b); } };
-  return (
-    <div className="sheet-body">
-      <div style={{ display: "grid", gap: 8 }}>
-        <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={setA} />
-        <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onLocate}><Icon.locate size={16} /> Use my location (asks permission)</button>
-        {geoMsg && <p className="muted" role="status">{geoMsg}</p>}
-        <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={setB} />
-        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (routeLine) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
-        <p className="muted">The route comes from OpenStreetMap routing for your mode. Recorded crashes along it are shown the same for everyone, whoever was involved.</p>
-        <button className="btn wide" disabled={!a || !b || state === "busy"} onClick={() => plan()}>{state === "busy" ? "Finding a route…" : "Preview route"}</button>
-      </div>
-      {state === "error" && <StateMessage kind="error" title="Route preview unavailable">{err}. You can still open directions in Google Maps.</StateMessage>}
-      {routeLine && state !== "error" && (
-        <div style={{ display: "grid", gap: 10 }}>
-          <div className="big-stat"><span className="v">{near.length}</span><span>injury crashes recorded within 50 m of this route, 2020–2024 ({near.filter((c) => c.severity !== "3").length} serious)</span></div>
-          <p className="muted">Route {(routeLine.metres / 1000).toFixed(1)} km · about {Math.round(routeLine.seconds / 60)} min ({routeLine.provider}). Counts only exactly located crashes; this is a look at the past, not a safety rating of the route.</p>
-          {spots.length > 0 && <><div className="label">Junctions along the way with the most recorded crashes</div>
-            <div className="list">{spots.map((j) => <button key={j.key} className="list-row" onClick={() => onOpenPlace({ kind: "junction", key: j.key, lat: j.lat, lon: j.lon, names: [] })}><span className="t">{j.total} recorded crashes</span><span className="m">View →</span><span className="m">{j.serious} serious</span></button>)}</div></>}
-        </div>
-      )}
-      {b && <a className="btn wide" href={googleMapsUrl(a, b, mode)} target="_blank" rel="noreferrer"><Icon.external size={16} /> Open directions in Google Maps</a>}
-      <p className="muted">GeoPulse does not suggest “safer” routes: there is no validated method for that yet. Never use your phone while driving.</p>
-    </div>
-  );
-}
-
 function ReportFlow({ map }: { map: MLMap | null }) {
   const [reports, setReports] = useLocal<CommunityReport[]>(KEYS.reports, []);
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
@@ -277,7 +298,7 @@ function Saved({ onOpen }: { onOpen: (p: SavedPlace) => void }) {
       {!reports.length ? <p className="muted">Reports you submit appear here with their review status.</p> : <div className="list">{reports.map((r) => (
         <div key={r.id} className="list-row" style={{ cursor: "default" }}><span className="t">{r.category}</span><span className={`pill ${{ "Pending review": "pending", Verified: "verified", Rejected: "rejected", Resolved: "resolved" }[r.status]}`}>{r.status}</span>
           <span className="m">{r.nearby || "Point on map"} · {new Date(r.submitted).toLocaleDateString("en-GB")}</span><span className="m">{r.status === "Pending review" ? "Awaiting review" : "Reviewed"}</span></div>))}</div>}
-      <p className="muted">Stored only on this device. Prototype: reviews happen in the simulated municipal workspace.</p>
+      {backendReady ? <MyReports /> : <p className="muted">Stored only on this device. Offline demo: reviews happen in the simulated municipal workspace.</p>}
     </div>
   );
 }

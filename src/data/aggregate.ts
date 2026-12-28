@@ -97,18 +97,23 @@ export function byYearSeverity(rows: Crash[], years: number[]) {
 export function share(part: number, whole: number) { return whole ? Math.round((part / whole) * 1000) / 10 : 0; }
 
 /** Distance in metres from a point to a polyline (equirectangular projection; accurate to well under 1% at city scale). */
-export function distanceToLine(lat: number, lon: number, line: [number, number][]) {
+export function distanceToLine(lat: number, lon: number, line: [number, number][]) { return locateOnLine(lat, lon, line).dist; }
+
+/** Nearest point on a route: distance from it (m), distance along the route to it (m), route length (m), segment index. */
+export function locateOnLine(lat: number, lon: number, line: [number, number][]) {
   const k = Math.cos((lat * Math.PI) / 180), R = 6371008.8, rad = Math.PI / 180;
   const X = (lo: number) => lo * rad * R * k, Y = (la: number) => la * rad * R;
   const px = X(lon), py = Y(lat);
-  let best = Infinity;
+  let dist = Infinity, along = 0, seg = 0, run = 0;
   for (let i = 1; i < line.length; i++) {
     const [ax, ay, bx, by] = [X(line[i - 1][0]), Y(line[i - 1][1]), X(line[i][0]), Y(line[i][1])];
-    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, len = Math.sqrt(L);
     const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
-    best = Math.min(best, Math.hypot(px - (ax + t * dx), py - (ay + t * dy)));
+    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    if (d < dist) { dist = d; along = run + t * len; seg = i - 1; }
+    run += len;
   }
-  return best;
+  return { dist, along, total: run, seg };
 }
 
 /** Exactly located recorded crashes within `metres` of a route line ([lon, lat] pairs). */
