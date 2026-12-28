@@ -5,7 +5,7 @@
 const ORS = "https://api.heigit.org/openrouteservice/v2/directions";
 const PROFILES: Record<string, string> = { foot: "foot-walking", bike: "cycling-regular", car: "driving-car" };
 const BOX = { w: 34.6, e: 35.0, s: 31.9, n: 32.25 }; // Tel Aviv-Yafo and surroundings
-const ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://ranjanamajumdar-ship-it.github.io,http://localhost:5180,http://localhost:5181").split(",");
+const ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://aqua-goddess.github.io,http://localhost:5180,http://localhost:5181").split(",");
 const hits = new Map<string, number[]>(); // shortcut: per-instance memory rate limit; a shared store would be needed at scale
 
 function cors(origin: string | null) {

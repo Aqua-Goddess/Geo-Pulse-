@@ -10,7 +10,7 @@ test("citizen test report → reviewer verifies on another session → status sy
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const desk = await browser.newContext();
   const p = await phone.newPage(), d = await desk.newPage();
-  const tag = `E2E ${Date.now()}`;
+  const tag = `E2E ${Date.now().toString(36).replace(/\d/g, (d) => "abcdefghij"[+d])}`; // letters only: long digit runs are rejected as phone numbers
 
   // Citizen: test mode on, report a pothole at the map centre
   await p.goto("/#/navigate/map");

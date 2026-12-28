@@ -100,17 +100,19 @@ Any high / medium / low cut-off would therefore be arbitrary and would mostly re
 - Abuse controls: database rate limits, input validation, the Edge Function's per-instance limit (10/min/IP), HeiGIT's own 40/min limit. A determined attacker could create many anonymous sessions; for a real deployment add CAPTCHA (Supabase supports Turnstile/hCaptcha) and IP-level limits.
 - Staff accounts are demo accounts. No government officials are connected.
 
-## 6. Tests (run 28 Dec 2026)
+## 6. Tests (run 29 Dec 2026, against the real Supabase project)
 
 | Suite | Command | Result |
 |---|---|---|
 | Database permissions and lifecycle (Postgres 17 + PostGIS in-process) | `npm run test:db` | **17 / 17 pass**: signed-out access refused; server-set identity and time; validation; rate limit; originals immutable even to the table owner via SQL; citizens see only their own reports; citizens and officers cannot change status; officers' notes attributed and immutable; reason mandatory; previous status recorded; original byte-identical after review; nullify logged; sanitised public projection hides test reports; PostGIS corridor query; 24 h expiry with an isolated clock; expired ≠ disproved; admin-only logged redaction; events append-only |
 | Aggregation logic | `npm test` | **18 / 18 pass** (adds route location / progress maths) |
-| Rendered app (Playwright, Chrome) | `npm run e2e` | **17 / 17 pass** on the last full run. Earlier runs had timeouts caused by slow OpenFreeMap tiles (test helpers now wait for GeoPulse layers instead) and one intermittent Google Maps load failure |
-| Connected, two separate sessions | `npx playwright test tests/connected.spec.ts` | **Skipped: backend not configured yet.** Covers phone report → reviewer on separate session → verify → status back on phone, original unchanged, history, and a citizen's direct status-change attempt being refused |
+| Rendered app (Playwright, Chrome) | `npm run e2e` | **17 pass, 1 skipped** with the backend on (the skipped one is the offline-only report flow; it runs when no backend is configured). Earlier runs had timeouts caused by slow OpenFreeMap tiles (test helpers now wait for GeoPulse layers instead) and one intermittent Google Maps load failure |
+| Connected, two separate sessions | `npx playwright test tests/connected.spec.ts` | **Pass** against the hosted project (anonymous citizen session + separate signed-in reviewer session). Covers phone report → reviewer on separate session → verify → status back on phone, original unchanged, history, and a citizen's direct status-change attempt being refused |
 | Production build | `npm run build` | Pass |
 
-Not yet tested with a real backend: the Edge Function against HeiGIT, Realtime delivery, pg_cron on Supabase, and anonymous sign-in. These run after setup.
+Checked by hand against the hosted project: anonymous sign-in works; a signed-out visitor reading the `reports` table directly is refused; the `route` Edge Function returns a real HeiGIT walking route (1,074 m, about 13 min, 33 points, turn instructions) with the key held only in Supabase secrets; the expiry job is scheduled (`cron.schedule` returned job 1).
+
+Still not proven: **Realtime push.** In the two-session test the phone sees "Verified" after opening its Saved screen, which reloads the data; a status change arriving on an already-open screen without reloading has not been tested. **pg_cron execution**: the job is scheduled but no run has been observed yet (check `select * from cron.job_run_details order by start_time desc limit 5;` in the SQL Editor).
 
 ## 7. Demonstration script
 
@@ -128,5 +130,5 @@ Not yet tested with a real backend: the Edge Function against HeiGIT, Realtime d
 
 1. `cd ~/Desktop/geopulse-app && git switch main && git merge dev/connected`
 2. Build without the Google key: `VITE_GOOGLE_MAPS_KEY= npm run build` (the Supabase URL and publishable key from `.env.local` are included; that is intended).
-3. Push the code: `git push`. Push the site: copy `dist` to the `gh-pages` branch as before (Claude can do this when you approve).
-4. In Supabase, keep `ALLOWED_ORIGINS` (optional Edge Function secret) to the GitHub Pages address.
+3. Push the code: `git push aqua main`. Push the site: copy `dist` to the `gh-pages` branch as before (Claude can do this when you approve).
+4. The `route` function already allows `https://aqua-goddess.github.io` and localhost; set the optional `ALLOWED_ORIGINS` secret only if the site moves.

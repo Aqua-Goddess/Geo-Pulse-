@@ -101,6 +101,7 @@ test("overview figures are calculated from the dataset", async ({ page }) => {
 });
 
 test("citizen report flows from Navigate into the municipal review queue and back", async ({ page }) => {
+  test.skip(!!process.env.VITE_SUPABASE_URL, "offline flow only; with a backend, tests/connected.spec.ts covers reporting");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/report"); await mapReady(page);
   await page.getByLabel("I am not driving or riding right now").check();
@@ -132,6 +133,8 @@ test("journey preview uses the routing response and counts crashes near the rout
     const p = q.includes("Rabin") ? { display_name: "Rabin Square, Tel Aviv", lat: "32.0809", lon: "34.7806" } : { display_name: "Habima Square, Tel Aviv", lat: "32.0725", lon: "34.7795" };
     r.fulfill({ json: [p] });
   });
+  // with a backend the app asks the server-side "route" function instead; same straight line either way
+  await page.route("**/functions/v1/route", (r) => r.fulfill({ json: { line: [[34.7795, 32.0725], [34.7806, 32.0809]], metres: 1050, seconds: 240, steps: [], provider: "test" } }));
   await page.route("**/routing.openstreetmap.de/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 1050, duration: 240, geometry: { type: "LineString", coordinates: [[34.7795, 32.0725], [34.7806, 32.0809]] } }] } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
@@ -156,8 +159,8 @@ test("journey preview uses the routing response and counts crashes near the rout
   // travel mode: walking is the default; switching re-requests the real routing profile and updates the Google handoff
   expect(href).toContain("travelmode=walking");
   await expect(page.getByRole("button", { name: "Walking" })).toHaveAttribute("aria-pressed", "true");
-  for (const [name, profile, tm] of [["Cycling", "routed-bike", "bicycling"], ["Driving", "routed-car", "driving"]]) {
-    const req = page.waitForRequest((r) => r.url().includes(`routing.openstreetmap.de/${profile}/`));
+  for (const [name, profile, tm, mode] of [["Cycling", "routed-bike", "bicycling", "bike"], ["Driving", "routed-car", "driving", "car"]]) {
+    const req = page.waitForRequest((r) => r.url().includes(`routing.openstreetmap.de/${profile}/`) || (r.url().includes("/functions/v1/route") && r.method() === "POST" && r.postDataJSON()?.mode === mode));
     await page.getByRole("button", { name }).click(); await req;
     await expect(page.getByRole("link", { name: "Open in Google Maps instead" })).toHaveAttribute("href", new RegExp(`travelmode=${tm}`));
     expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected); // same historical records for every mode
