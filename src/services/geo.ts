@@ -1,0 +1,37 @@
+// External OpenStreetMap services used by GeoPulse Navigate (free, keyless, fair-use). Called only on explicit user action.
+//  - Search: Nominatim (https://nominatim.org), limited to the Tel Aviv-Yafo area. Policy: ≤1 request/second, no autocomplete.
+//  - Routing: FOSSGIS OSRM (https://routing.openstreetmap.de), car / foot / bike profiles.
+//  - Handoff: Google Maps URLs (https://developers.google.com/maps/documentation/urls) — a link, not an integration.
+export interface Place { name: string; lat: number; lon: number; }
+export interface Route { line: [number, number][]; metres: number; seconds: number; profile: Mode; provider: string; }
+export type Mode = "car" | "foot" | "bike";
+
+const VIEWBOX = "34.70,32.18,34.90,31.98"; // west,north,east,south: wider than the city so nearby origins still resolve
+let last = 0;
+export async function searchPlaces(q: string, signal?: AbortSignal): Promise<Place[]> {
+  const wait = Math.max(0, 1100 - (Date.now() - last)); if (wait) await new Promise((r) => setTimeout(r, wait)); last = Date.now();
+  const u = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&bounded=1&viewbox=${VIEWBOX}&accept-language=en&q=${encodeURIComponent(q)}`;
+  const r = await fetch(u, { signal, headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error(`Search service returned ${r.status}`);
+  const j = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+  return j.map((x) => ({ name: x.display_name.split(",").slice(0, 3).join(","), lat: +x.lat, lon: +x.lon }));
+}
+
+const PROFILE = { car: "routed-car/route/v1/driving", foot: "routed-foot/route/v1/foot", bike: "routed-bike/route/v1/bike" } as const;
+export async function route(a: Place, b: Place, mode: Mode, signal?: AbortSignal): Promise<Route> {
+  const u = `https://routing.openstreetmap.de/${PROFILE[mode]}/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=false`;
+  const r = await fetch(u, { signal });
+  if (!r.ok) throw new Error(`Routing service returned ${r.status}`);
+  const j = await r.json();
+  if (j.code !== "Ok" || !j.routes?.[0]) throw new Error("No route found between these places");
+  const x = j.routes[0];
+  return { line: x.geometry.coordinates, metres: x.distance, seconds: x.duration, profile: mode, provider: "OSRM via routing.openstreetmap.de (OpenStreetMap data)" };
+}
+
+/** Google Maps directions link. Opens Google Maps; GeoPulse has no partnership or integration with Google. */
+export function googleMapsUrl(a: Place | null, b: Place, mode: Mode) {
+  const tm = { car: "driving", foot: "walking", bike: "bicycling" }[mode];
+  const p = new URLSearchParams({ api: "1", destination: `${b.lat},${b.lon}`, travelmode: tm });
+  if (a) p.set("origin", `${a.lat},${a.lon}`);
+  return `https://www.google.com/maps/dir/?${p}`;
+}
