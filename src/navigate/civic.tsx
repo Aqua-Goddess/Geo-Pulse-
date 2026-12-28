@@ -11,7 +11,7 @@ import { ago } from "./live";
 
 export const CIVIC_RADIUS_M = 50;
 const CIVIC_POLL_MS = 10_000;
-const VCLASS: Record<Verification, string> = { plausible: "pending", verified: "verified", nullified: "rejected", expired_unverified: "rejected" };
+const VCLASS: Record<Verification, string> = { plausible: "pending", verified: "verified", nullified: "rejected", expired_unverified: "rejected", conflicting: "disputed" };
 
 /** Exactly located CBS crashes within `m` metres of a point (equirectangular distance; accurate at city scale). */
 export function crashesNear(crashes: Crash[], lat: number, lon: number, m = CIVIC_RADIUS_M) {

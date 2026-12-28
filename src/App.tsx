@@ -7,6 +7,7 @@ import { backendReady } from "./services/backend";
 
 const IntelApp = lazy(() => import("./intel/IntelApp"));
 const NavigateApp = lazy(() => import("./navigate/NavigateApp"));
+const CommandApp = lazy(() => import("./command/CommandApp"));
 const parse = () => { const [, app = "", ...rest] = location.hash.replace(/^#/, "").split("/"); return { app, rest }; };
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
     <Suspense fallback={<div className="page"><StateMessage kind="loading" /></div>}>
       {h.app === "intel" ? <IntelApp crashes={data.crashes} meta={data.meta} route={h.rest} />
         : h.app === "navigate" ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.rest} />
+        : h.app === "command" ? <CommandApp crashes={data.crashes} />
         : <Launcher total={data.crashes.length} />}
     </Suspense>
   );

@@ -411,3 +411,24 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 /* while editing a route on the map, the sheet leaves the upper half of the map free to tap */
 .sheet:has(.planner) { max-height: 48vh; overflow-y: auto; }
 .nudge .btn[aria-label] { font-size: var(--type-body-lg); }
+
+/* GeoPulse Command */
+.command { min-height: 100vh; padding: var(--spacing-07) var(--margin-desktop); display: grid; gap: var(--spacing-06); align-content: start; max-width: 1600px; margin: 0 auto; }
+.cmd-head { display: flex; align-items: center; gap: var(--spacing-05); }
+.cmd-head h1 { margin: 0; font: var(--fw-heavy) var(--type-h1)/var(--lh-h1) var(--font-sans); }
+.cmd-head p { margin: 0; color: var(--text-3); }
+.cmd-head .who { margin-left: auto; display: flex; align-items: center; gap: var(--spacing-03); color: var(--text-2); }
+.cmd-table { width: 100%; }
+.cmd-table td, .cmd-table th { padding: var(--spacing-03) var(--spacing-04) var(--spacing-03) 0; vertical-align: top; }
+.cmd-table td.num, .cmd-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cmd-table tbody tr[tabindex] { cursor: pointer; }
+.cmd-table tbody tr[tabindex]:hover, .cmd-table tr.sel { background: var(--ochre-soft); }
+.cmd-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: var(--grid-gutter); align-items: start; }
+.cmd-split > .card { position: sticky; top: var(--spacing-05); }
+.table-scroll { overflow-x: auto; }
+.role-form { margin-top: var(--spacing-06); max-width: 420px; }
+.cmd-geo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: var(--grid-gutter); }
+.cmd-map { position: relative; height: 460px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cmd-map-canvas { position: absolute; inset: 0; }
+.cmd-groups { display: grid; gap: var(--spacing-05); align-content: start; }
+@media (max-width: 1056px) { .cmd-split, .cmd-geo { grid-template-columns: 1fr; } .cmd-split > .card { position: static; } .command { padding: var(--spacing-05) var(--margin-mobile); } }

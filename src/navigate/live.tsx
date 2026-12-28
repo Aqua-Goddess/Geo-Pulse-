@@ -156,7 +156,7 @@ export function MyReports() {
       <div className="label" style={{ marginTop: 10 }}>My reports ({rows.length})</div>
       {!rows.length ? <p className="muted">Reports you send from this device appear here with their review status.</p> :
         <div className="list">{rows.map((r) => {
-          const last = events.filter((e) => e.report_id === r.id && e.kind !== "redaction").at(-1);
+          const last = events.filter((e) => e.report_id === r.id && e.kind !== "redaction" && e.kind !== "review_request").at(-1); // internal review requests are not shown to citizens
           return (
             <div key={r.id} className="list-row my-report" style={{ cursor: "default" }} data-report={r.id}>
               <span className="t">{CATEGORY_NAME[r.category]}{r.is_test ? " · TEST" : ""}</span><StatusPill i={r} />

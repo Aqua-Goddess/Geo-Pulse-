@@ -10,7 +10,8 @@ import { useIntel } from "./state";
 import { ResolutionPill } from "../navigate/civic";
 
 type Role = "officer" | "reviewer" | "admin";
-const TABS: (Verification | "disputed" | "all")[] = ["plausible", "verified", "nullified", "expired_unverified", "disputed", "all"];
+const TABS: (Verification | "disputed" | "all")[] = ["plausible", "verified", "conflicting", "nullified", "expired_unverified", "disputed", "all"];
+export const LEVEL_NAME = (n: number) => (n >= 3 ? "Triple verification" : n === 2 ? "Double verification" : n === 1 ? "Single verification" : "Awaiting review");
 const left = (iso: string) => { const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000); return m <= 0 ? "past 24 h" : m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`; };
 
 export default function Monitor() {
@@ -30,7 +31,7 @@ export default function Monitor() {
   return <Queue role={session.role} email={session.email} />;
 }
 
-function SignIn() {
+export function SignIn() {
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   return (
     <div className="screen">
@@ -77,7 +78,7 @@ function Queue({ role, email }: { role: Role; email: string }) {
     <div className="screen">
       <div className="screen-head">
         <div><h1>Community observations</h1><p>Live reports from GeoPulse Navigate · {live ? <span className="live-tag">● live</span> : "connecting…"} · signed in as {email} ({role})</p></div>
-        <button className="btn ghost" onClick={() => sb!.auth.signOut()}>Sign out</button>
+        <div className="btnrow">{role === "admin" && <a className="btn" href="#/command">Open GeoPulse Command</a>}<button className="btn ghost" onClick={() => sb!.auth.signOut()}>Sign out</button></div>
       </div>
       <StateMessage kind="notice" title="Separate from official records">Community reports are observations received by GeoPulse. They are never merged with or counted in the CBS collision figures, and they are not comprehensive.</StateMessage>
       {err && <StateMessage kind="error" title="Could not load reports">{err}</StateMessage>}
@@ -110,6 +111,10 @@ function Queue({ role, email }: { role: Role; email: string }) {
 function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; role: Role; events: ReportEvent[]; notes: Annotation[]; crashes: ReturnType<typeof useIntel>["crashes"]; onChange: () => void }) {
   const [reason, setReason] = useState(""); const [note, setNote] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const nearby = useMemo(() => crashes.filter((c) => c.lat !== null && distanceToLine(c.lat!, c.lon!, [[r.lon, r.lat], [r.lon, r.lat]]) <= 100), [crashes, r]);
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => { sb!.auth.getSession().then(({ data }) => setUid(data.session?.user.id ?? null)); }, []);
+  const mine = [...events].reverse().find((e) => e.kind === "verification" && e.actor_id === uid)?.new_status;
+  const level = r.verification_level ?? (r.verification === "verified" ? 1 : 0), need = r.required_reviews ?? 1;
   const review = async (kind: "verification" | "incident", status: string) => {
     setBusy(true); setErr("");
     const { error } = await sb!.rpc("review_report", { p_report: r.id, p_kind: kind, p_new: status, p_reason: reason });
@@ -126,7 +131,7 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
   const addNote = async () => { setBusy(true); setErr(""); const { error } = await sb!.from("annotations").insert({ report_id: r.id, note }); setBusy(false); if (error) setErr(error.message); else { setNote(""); onChange(); } };
   const history = [
     { at: r.submitted_at, who: "Citizen (anonymous)", text: "Report submitted" },
-    ...events.map((e) => ({ at: e.created_at, who: e.actor_role === "system" ? "System (scheduled)" : `${e.actor_role} ${e.actor_id?.slice(0, 8) ?? ""}`, text: `${e.kind === "redaction" ? "Description redacted" : e.kind === "feedback" ? "Reporter confirmed the fix" : `${{ verification: "Verification", incident: "Incident", resolution: "Resolution" }[e.kind as "verification"] ?? e.kind}: ${e.prev_status ?? "—"} → ${e.new_status}${e.department ? ` (${e.department})` : ""}`} · ${e.reason}` })),
+    ...events.map((e) => ({ at: e.created_at, who: e.actor_role === "system" ? "System (scheduled)" : `${e.actor_role} ${e.actor_id?.slice(0, 8) ?? ""}`, text: `${e.kind === "redaction" ? "Description redacted" : e.kind === "feedback" ? "Reporter confirmed the fix" : `${{ verification: "Verification", incident: "Incident", resolution: "Resolution", review_request: "Further review requested" }[e.kind as "verification"] ?? e.kind}: ${e.prev_status ?? "—"} → ${e.new_status}${e.department ? ` (${e.department})` : ""}`} · ${e.reason}` })),
     ...notes.map((n) => ({ at: n.created_at, who: `Officer ${n.author_id.slice(0, 8)}`, text: `Note: ${n.note}` })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const reviewer = role === "reviewer" || role === "admin";
@@ -148,11 +153,12 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
 
       {reviewer && <div className="review">
         <div className="label">Review decision</div>
+        <p className="muted" role="status"><b>{r.verification === "conflicting" ? "Conflicting assessments" : LEVEL_NAME(level)}</b> · {level} of {need} independent verification{need === 1 ? "" : "s"} required for this category.{mine ? ` Your latest assessment: ${mine}. Each reviewer counts once; you can change your own assessment.` : " Each authorised reviewer counts once."}</p>
         <label className="field-label" htmlFor="reason-box">Reason for Verify, Nullify or incident status</label>
         <textarea id="reason-box" className="select" placeholder="Reason (required, recorded with your name and the time)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Reason for decision" />
         <div className="btnrow">
-          <button className="btn" disabled={busy || reason.trim().length < 3 || r.verification === "verified"} onClick={() => review("verification", "verified")}>Verify</button>
-          <button className="btn ghost" disabled={busy || reason.trim().length < 3 || r.verification === "nullified"} onClick={() => review("verification", "nullified")}>Nullify</button>
+          <button className="btn" disabled={busy || reason.trim().length < 3 || mine === "verified"} onClick={() => review("verification", "verified")}>Verify</button>
+          <button className="btn ghost" disabled={busy || reason.trim().length < 3 || mine === "nullified"} onClick={() => review("verification", "nullified")}>Nullify</button>
           <span className="muted">Incident:</span>
           {(["active", "cleared", "unknown"] as const).map((s) => <button key={s} className="btn ghost" disabled={busy || reason.trim().length < 3 || r.incident === s || (s === "active" && r.verification !== "verified")} onClick={() => review("incident", s)}>{INCIDENT_NAME[s]}</button>)}
         </div>
@@ -169,7 +175,7 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
           <select id="dept-select" className="select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select>
         </div>
         <div className="btnrow">{(["acknowledged", "assigned", "in_progress", "resolved"] as const).map((s) =>
-          <button key={s} className={s === "resolved" ? "btn" : "btn ghost"} disabled={busy || action.trim().length < 3 || (res === s && s !== "resolved") || res === s || (s !== "acknowledged" && r.verification !== "verified") || r.verification === "nullified"} onClick={() => resolve(s)}>{s === "assigned" ? "Assign" : RESOLUTION_NAME[s]}</button>)}</div>
+          <button key={s} className={s === "resolved" ? "btn" : "btn ghost"} disabled={busy || action.trim().length < 3 || (res === s && s !== "resolved") || res === s || (s !== "acknowledged" && r.verification !== "verified") || r.verification === "nullified" || r.verification === "conflicting"} onClick={() => resolve(s)}>{s === "assigned" ? "Assign" : RESOLUTION_NAME[s]}</button>)}</div>
         {action.trim().length < 3 ? <p className="muted" role="status">Write an action note above (at least 3 characters) to enable these buttons.</p>
           : r.verification !== "verified" ? <p className="muted" role="status">Assign, In progress and Resolved need a verified report.</p> : null}
       </div>}
