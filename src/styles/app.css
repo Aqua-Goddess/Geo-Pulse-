@@ -394,3 +394,20 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 .map-fallback .state { max-width: 420px; }
 .assign-row { display: grid; gap: var(--spacing-02); max-width: 320px; }
 .toolbar .check span { white-space: nowrap; }
+
+/* Journey map planner */
+.plan-modes button { flex: 1; }
+.planner { display: grid; gap: var(--spacing-04); padding: var(--spacing-05); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.planner .instr { margin: 0; color: var(--text-1); }
+.pt-list { display: grid; gap: var(--spacing-02); }
+.pt-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--spacing-03); align-items: center; min-height: 32px; font-size: var(--type-body); }
+.pt-row .muted { font-size: var(--type-caption); font-variant-numeric: tabular-nums; }
+.nudge { display: flex; flex-wrap: wrap; gap: var(--spacing-02); }
+.nudge .btn[aria-label] { min-width: 44px; justify-content: center; }
+.gp-pt { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: var(--fw-heavy) 13px/1 var(--font-sans); color: var(--bg); background: var(--ochre); border: 2px solid var(--bg); box-shadow: 0 0 0 2px var(--ochre); cursor: grab; }
+.gp-pt.a { background: var(--text-1); box-shadow: 0 0 0 2px var(--text-1); }
+.gp-pt.via { width: 22px; height: 22px; font-size: 11px; background: var(--surface-1); color: var(--text-1); }
+.gp-pt:active { cursor: grabbing; }
+/* while editing a route on the map, the sheet leaves the upper half of the map free to tap */
+.sheet:has(.planner) { max-height: 48vh; overflow-y: auto; }
+.nudge .btn[aria-label] { font-size: var(--type-body-lg); }

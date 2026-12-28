@@ -8,6 +8,7 @@ import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
 import { GoogleView, visibleCentre } from "./GoogleView";
 import { Journey, type Progress } from "./journey";
+import { journeyPicking } from "./mapPlanner";
 import { CivicDetail, CivicList, useCivic } from "./civic";
 import type { CivicIssue } from "../services/backend";
 import { ConnectedReportFlow, IncidentSheet, MyReports, statusClass, useIncidents } from "./live";
@@ -87,6 +88,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       map.addLayer({ id: "gp-me", type: "circle", source: "gp-me", paint: { "circle-radius": 8, "circle-color": "#ecebe6", "circle-stroke-color": "#2370cd", "circle-stroke-width": 3 } });
       setReady(true);
       map.on("click", (e) => {
+        if (journeyPicking.current) return; // the journey planner is placing points
         const civ = map.getLayer("gp-civic") && map.getLayoutProperty("gp-civic", "visibility") === "visible" ? map.queryRenderedFeatures(e.point, { layers: ["gp-civic"] })[0] : undefined;
         if (civ) { setCivicSel(JSON.parse(civ.properties.json)); return; }
         const inc = map.queryRenderedFeatures(e.point, { layers: ["gp-incidents"] })[0];
@@ -177,7 +179,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         {tab === "map" && incident && <IncidentSheet i={incident} onClose={() => setIncident(null)} />}
         {tab === "map" && !view && !incident && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}
-        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
+        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} map={ready ? mapRef.current : null} />}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
         {tab === "journey" && <SavedPlaces onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
         {tab === "civic" && (civicSel ? <CivicDetail issue={civicSel} crashes={crashes} onBack={() => setCivicSel(null)} />
