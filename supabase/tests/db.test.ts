@@ -14,7 +14,7 @@ await db.exec(`
   grant usage on schema public, auth, extensions to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ["0001_reports.sql", "0004_civic.sql", "0005_civic_refine.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+for (const f of ["0001_reports.sql", "0004_civic.sql", "0005_civic_refine.sql", "0006_departments.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 
 const U = { citizenA: "00000000-0000-0000-0000-00000000000a", citizenB: "00000000-0000-0000-0000-00000000000b", citizenC: "00000000-0000-0000-0000-00000000000c", citizenD: "00000000-0000-0000-0000-00000000000d",
   officer: "00000000-0000-0000-0000-0000000000f1", reviewer: "00000000-0000-0000-0000-0000000000e1", admin: "00000000-0000-0000-0000-0000000000ad" };
@@ -172,12 +172,12 @@ await t("civic: citizens and officers cannot move resolution; reviewer must veri
     await denied(() => rv(A.id, "resolution", "assigned", "to roads"), /Choose a department/);
     await denied(() => rv(A.id, "resolution", "assigned", "to roads", "City Hall"), /check constraint/);
     const before = (await q(`select description from public.reports where id = $1`, [A.id]))[0].description;
-    const ev = (await rv(A.id, "resolution", "assigned", "Assigned for repair", "Demo: Roads maintenance"))[0];
-    assert.equal(ev.prev_status, "open"); assert.equal(ev.department, "Demo: Roads maintenance");
+    const ev = (await rv(A.id, "resolution", "assigned", "Assigned for repair", "Fire and rescue"))[0];
+    assert.equal(ev.prev_status, "open"); assert.equal(ev.department, "Fire and rescue");
     await rv(A.id, "resolution", "in_progress", "Crew scheduled");
     await rv(A.id, "resolution", "resolved", "Evidence: patched, photo on file");
     const st = (await q(`select resolution, department, description from public.report_state where id = $1`, [A.id]))[0];
-    assert.equal(st.resolution, "resolved"); assert.equal(st.department, "Demo: Roads maintenance");
+    assert.equal(st.resolution, "resolved"); assert.equal(st.department, "Fire and rescue");
     assert.equal(st.description, before, "original unchanged");
   });
 });
@@ -222,7 +222,7 @@ await t("civic timeline: staff notes public; a citizen's own words only to them 
   assert.equal(other[0].kind, "submitted");
   const dispute = other.find((e: any) => e.new_status === "disputed");
   assert.equal(dispute.actor_role, "citizen"); assert.equal(dispute.note, null);
-  assert.ok(other.some((e: any) => e.department === "Demo: Roads maintenance" && e.note === "Assigned for repair"));
+  assert.ok(other.some((e: any) => e.department === "Fire and rescue" && e.note === "Assigned for repair"));
   assert.ok(!other.some((e: any) => e.kind === "redaction"));
   const own = await as("citizenA", () => q(`select * from public.civic_timeline($1)`, [A.id]));
   assert.equal(own.find((e: any) => e.new_status === "disputed").note, "Still broken at the kerb");

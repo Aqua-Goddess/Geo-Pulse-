@@ -115,7 +115,7 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
     const { error } = await sb!.rpc("review_report", { p_report: r.id, p_kind: kind, p_new: status, p_reason: reason });
     setBusy(false); if (error) setErr(error.message); else { setReason(""); onChange(); }
   };
-  const [action, setAction] = useState(""); const [dept, setDept] = useState<string>(r.department ?? DEPARTMENTS[0]);
+  const [action, setAction] = useState(""); const [dept, setDept] = useState<string>(r.department && (DEPARTMENTS as readonly string[]).includes(r.department) ? r.department : DEPARTMENTS[0]);
   const resolve = async (status: Resolution) => {
     setBusy(true); setErr("");
     const { error } = await sb!.rpc("review_report", { p_report: r.id, p_kind: "resolution", p_new: status, p_reason: action, p_department: status === "assigned" ? dept : null });
@@ -158,13 +158,16 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
         </div>
       </div>}
       {reviewer && <div className="resolution-box" aria-label="Corrective action">
-        <div className="label">Corrective action · demonstration department</div>
-        <p className="muted">Resolution: <ResolutionPill r={res} />{r.department ? ` · ${r.department}` : ""}. Departments here are demonstration labels; nothing is sent to a real authority.</p>
+        <div className="label">Corrective action</div>
+        <p className="muted">Resolution: <ResolutionPill r={res} />{r.department ? ` · ${r.department}` : ""}. Departments are simulated for this prototype; nothing is sent to a real authority.</p>
         {res === "disputed" && <StateMessage kind="notice" title="Resolution disputed by the reporter">{dispute ? `“${dispute.reason}”` : ""} Re-inspect, then mark In progress or Resolved again with new evidence.</StateMessage>}
         {r.verification !== "verified" && <p className="muted">Verify the report before assigning or resolving it. It can be acknowledged now.</p>}
-        <select className="select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Demonstration department">{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select>
         <label className="field-label" htmlFor="action-box">Action note for Acknowledged, Assign, In progress or Resolved</label>
         <textarea id="action-box" className="select" placeholder="Action note (required; for Resolved, describe the evidence)" value={action} onChange={(e) => setAction(e.target.value)} maxLength={500} aria-label="Action note" />
+        <div className="assign-row">
+          <label className="field-label" htmlFor="dept-select">Department (simulated), used when assigning</label>
+          <select id="dept-select" className="select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select>
+        </div>
         <div className="btnrow">{(["acknowledged", "assigned", "in_progress", "resolved"] as const).map((s) =>
           <button key={s} className={s === "resolved" ? "btn" : "btn ghost"} disabled={busy || action.trim().length < 3 || (res === s && s !== "resolved") || res === s || (s !== "acknowledged" && r.verification !== "verified") || r.verification === "nullified"} onClick={() => resolve(s)}>{s === "assigned" ? "Assign" : RESOLUTION_NAME[s]}</button>)}</div>
         {action.trim().length < 3 ? <p className="muted" role="status">Write an action note above (at least 3 characters) to enable these buttons.</p>

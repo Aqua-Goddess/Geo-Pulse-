@@ -97,7 +97,7 @@ test("record the 10-step demonstration journey", async ({ browser }) => {
   await say("6 · A simulated department acknowledges the issue and accepts responsibility. Nothing is sent to a real authority.");
   await d.getByLabel("Action note").pressSequentially("Received by the walking and cycling team", { delay: 25 });
   await d.getByRole("button", { name: "Acknowledged" }).click(); await pause(1500);
-  await d.getByLabel("Demonstration department").selectOption("Demo: Walking and cycling");
+  await d.getByLabel("Department", { exact: true }).selectOption("Walking and cycling");
   await d.getByLabel("Action note").pressSequentially("Accepted: bollard repair scheduled", { delay: 25 });
   await d.getByRole("button", { name: "Assign" }).click();
   await expect(p.getByText("Action: Assigned")).toBeVisible({ timeout: 15_000 });

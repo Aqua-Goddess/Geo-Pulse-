@@ -110,7 +110,7 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await expect(d.getByRole("button", { name: "Assign" })).toBeDisabled(); // must verify first
   await d.getByLabel("Reason for decision").fill("Confirmed by street photo");
   await d.getByRole("button", { name: "Verify" }).click();
-  await d.getByLabel("Demonstration department").selectOption("Demo: Walking and cycling");
+  await d.getByLabel("Department", { exact: true }).selectOption("Walking and cycling");
   await d.getByLabel("Action note").fill("Crossing kerb assigned for repair");
   const t0 = Date.now();
   await d.getByRole("button", { name: "Assign" }).click();
@@ -120,7 +120,7 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   console.log(`civic sync: citizen saw "Assigned" ${Date.now() - t0} ms after the reviewer clicked, no reload`);
   await expect(p.locator("[aria-label='Community confirmations'] .big")).toHaveText("1", { timeout: 15_000 });
   await expect(p.getByText("Verified").first()).toBeVisible(); // verification reached the citizen
-  await expect(p.getByText("Demo: Walking and cycling").first()).toBeVisible(); // responsible department shown
+  await expect(p.getByText("Walking and cycling", { exact: true }).first()).toBeVisible(); // responsible department shown
 
   // 7. Reviewer records progress and resolution with an evidence note
   await d.getByLabel("Action note").fill("Crew on site");

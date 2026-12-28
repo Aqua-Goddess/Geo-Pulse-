@@ -31,7 +31,8 @@ export const INCIDENT_NAME: Record<IncidentStatus, string> = { active: "Active",
 export type Resolution = "open" | "acknowledged" | "assigned" | "in_progress" | "resolved" | "disputed";
 export const RESOLUTION_NAME: Record<Resolution, string> = { open: "Open", acknowledged: "Acknowledged", assigned: "Assigned", in_progress: "In progress", resolved: "Resolved", disputed: "Disputed" };
 export const RESOLUTION_CLASS: Record<Resolution, string> = { open: "pending", acknowledged: "pending", assigned: "verified", in_progress: "verified", resolved: "resolved", disputed: "disputed" };
-export const DEPARTMENTS = ["Demo: Roads maintenance", "Demo: Traffic signals", "Demo: Walking and cycling"] as const;
+// Simulated departments: real-sounding names for the demonstration, always shown with a "Simulated" label; nothing is sent to them.
+export const DEPARTMENTS = ["Roads maintenance", "Traffic signals and signs", "Walking and cycling", "Street lighting", "Drainage and flooding", "Fire and rescue", "Municipal inspection", "Trees and public spaces"] as const;
 export interface CivicIssue { id: string; category: Category; lat: number; lon: number; verification: Verification; resolution: Resolution; department: string | null; corroborations: number; last_corroborated: string | null; confirmed: boolean; submitted_at: string; last_update: string; is_test: boolean; mine: boolean; corroborated_by_me: boolean; can_respond?: boolean; }
 export interface TimelineEvent { at: string; kind: "submitted" | "verification" | "incident" | "resolution" | "feedback"; prev_status: string | null; new_status: string | null; actor_role: "citizen" | "reviewer" | "admin" | "system"; department: string | null; note: string | null; }
 

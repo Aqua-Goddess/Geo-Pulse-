@@ -392,3 +392,5 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 .about p { margin: 0 0 var(--spacing-03); color: var(--text-3); font-size: var(--type-caption); line-height: var(--lh-caption); }
 .map-fallback { position: absolute; inset: 0; z-index: 1; display: grid; place-items: start center; padding: calc(var(--spacing-10) + var(--spacing-05)) var(--margin-mobile) 0; background: var(--bg); }
 .map-fallback .state { max-width: 420px; }
+.assign-row { display: grid; gap: var(--spacing-02); max-width: 320px; }
+.toolbar .check span { white-space: nowrap; }
