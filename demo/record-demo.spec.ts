@@ -11,14 +11,18 @@ test("record the connected demo", async ({ browser }) => {
   test.setTimeout(300_000);
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir: "test-results/demo-video", size: { width: 1600, height: 900 } } });
   const stage = await ctx.newPage();
-  await stage.setContent(`<!doctype html><html><body style="margin:0;background:#0b0d0c;font:16px system-ui;color:#eee;overflow:hidden">
+  const STAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#0b0d0c;font:16px system-ui;color:#eee;overflow:hidden">
     <div id="cap" style="position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 24px;background:#16130d;border-bottom:1px solid #3a3020">
       <b style="color:#d6a04c;letter-spacing:.02em">GeoPulse · connected prototype</b><span id="txt"></span></div>
     <div style="position:absolute;top:66px;left:24px;font-size:13px;color:#999">Citizen phone · GeoPulse Navigate</div>
     <iframe id="phone" src="${APP}/#/navigate/map" style="position:absolute;top:88px;left:24px;width:390px;height:800px;border:1px solid #333;border-radius:18px"></iframe>
     <div style="position:absolute;top:66px;left:440px;font-size:13px;color:#999">Road safety team · GeoPulse Intelligence</div>
     <iframe id="desk" src="${APP}/#/intel/community" style="position:absolute;top:88px;left:440px;width:1136px;height:800px;border:1px solid #333;border-radius:8px"></iframe>
-    </body></html>`);
+    </body></html>`;
+  // serve the stage from the app's own origin: embedded pages from another origin get no storage, which silently disabled test mode
+  await stage.route(`${APP}/__demo-stage`, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: STAGE }));
+  await stage.goto(`${APP}/__demo-stage`);
+  
   const say = async (t: string, ms = 2600) => { await stage.evaluate((x) => (document.getElementById("txt")!.textContent = x), t); await pause(ms); };
   const frame = async (id: string): Promise<Frame> => { const h = await stage.$(`#${id}`); return (await h!.contentFrame())!; };
   const p = stage.frameLocator("#phone"), d = stage.frameLocator("#desk");
@@ -70,7 +74,7 @@ test("record the connected demo", async ({ browser }) => {
   await d.getByLabel("Email").pressSequentially(process.env.E2E_REVIEWER_EMAIL!, { delay: 30 });
   await d.getByLabel("Password").fill(process.env.E2E_REVIEWER_PASSWORD!); await pause(600);
   await d.getByRole("button", { name: "Sign in" }).click();
-  await d.getByText("Include TEST reports").click().catch(() => {});
+  await d.getByLabel("Include TEST reports").check({ timeout: 20_000 }); await pause(800); // queue hides TEST reports by default
   const row = d.locator(`[data-report^="${ref}"]`);
   await expect(row).toBeVisible({ timeout: 30_000 }); await pause(1500);
   await say("The new report appears in the live review queue with the time left before it expires.", 2800);

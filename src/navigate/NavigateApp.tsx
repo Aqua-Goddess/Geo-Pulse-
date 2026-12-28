@@ -1,4 +1,4 @@
-// GeoPulse Navigate: public, mobile-first. Pre-journey awareness from recorded injury crashes. No predictions, no live data.
+// GeoPulse Navigate: public, mobile-first. Pre-journey awareness from recorded injury crashes, plus reviewed community reports when a backend is configured. No predictions.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import maplibregl from "maplibre-gl";
@@ -305,11 +305,12 @@ function MyReportsScreen() {
   const [reports] = useLocal<CommunityReport[]>(KEYS.reports, []);
   return (
     <div className="sheet-body">
+      {backendReady ? <MyReports /> : <>
       <div className="label">My hazard reports ({reports.length})</div>
       {!reports.length ? <p className="muted">Reports you submit appear here with their review status.</p> : <div className="list">{reports.map((r) => (
         <div key={r.id} className="list-row" style={{ cursor: "default" }}><span className="t">{r.category}</span><span className={`pill ${{ "Pending review": "pending", Verified: "verified", Rejected: "rejected", Resolved: "resolved" }[r.status]}`}>{r.status}</span>
           <span className="m">{r.nearby || "Point on map"} · {new Date(r.submitted).toLocaleDateString("en-GB")}</span><span className="m">{r.status === "Pending review" ? "Awaiting review" : "Reviewed"}</span></div>))}</div>}
-      {backendReady ? <MyReports /> : <p className="muted">Stored only on this device. Offline demo: reviews happen in the simulated municipal workspace.</p>}
+        <p className="muted">Stored only on this device. Offline demo: reviews happen in the simulated municipal workspace.</p></>}
     </div>
   );
 }
@@ -326,11 +327,11 @@ function About({ meta, total }: { meta: Meta; total: number }) {
       <h2>Walking, cycling or driving</h2>
       <p>Choose how you travel in Journey to get a walking, cycling or driving route, then see where injury crashes were recorded along and around it. The map shows the same records for everyone; the only road-user detail in the data is whether a pedestrian was hit. Fewer recorded crashes along a route does not make it safer.</p>
       <h2>Citizen reports are different</h2>
-      <p>Hazards you report are your observations. They go to a review queue and are never counted as official crash records.</p>
+      <p>Hazards you report are your observations. They go to a review queue and are never counted as official crash records.{backendReady && " Reports appear on the map with their review status (for example plausible, verified or active) and leave it once cleared or after 48 hours. They show only what GeoPulse users have sent, not every incident on the road."}</p>
       <MyMapsExport />
       <h2>Coming later (concept)</h2>
       <div className="concept"><span className="label">Concept · not built</span><p>Spoken, hands-free advisories when approaching a place with many recorded crashes, designed so drivers never need to look at or touch the screen. This needs validated thresholds and safety testing first. No live crash detection is planned or implied.</p></div>
-      <p className="muted">Data {meta.dataVersion} · map © OpenStreetMap contributors (OpenFreeMap) · search and routing by OpenStreetMap services · independent prototype, not affiliated with Google, Waze or any authority.</p>
+      <p className="muted">Data {meta.dataVersion} · map © OpenStreetMap contributors (OpenFreeMap) · search by OpenStreetMap Nominatim · routing by {backendReady ? "openrouteservice (HeiGIT)" : "OpenStreetMap services"} · independent prototype, not affiliated with Google, Waze or any authority.</p>
     </div>
   );
 }

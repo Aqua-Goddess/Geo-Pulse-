@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Logo } from "./ds/icons";
 import { StateMessage, fmt } from "./ds/components";
 import { useData } from "./data/useData";
+import { backendReady } from "./services/backend";
 
 const IntelApp = lazy(() => import("./intel/IntelApp"));
 const NavigateApp = lazy(() => import("./navigate/NavigateApp"));
@@ -43,7 +44,7 @@ function Launcher({ total }: { total: number }) {
           <span className="go">Open Navigate →</span>
         </a>
       </div>
-      <p className="foot">Independent research prototype by Ranjana Majumdar. Not commissioned or endorsed by SAInnovation, any government body, Google or Waze. Historical records only: no predictions, no live data.</p>
+      <p className="foot">Independent research prototype by Ranjana Majumdar. Not commissioned or endorsed by SAInnovation, any government body, Google or Waze. {backendReady ? "Historical police records plus hazard reports from GeoPulse users, kept separate. No predictions; reports cover only what users send, not all incidents." : "Historical records only: no predictions, no live data."}</p>
     </div>
   );
 }
