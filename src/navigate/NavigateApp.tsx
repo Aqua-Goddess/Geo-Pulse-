@@ -90,7 +90,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density ? "visible" : "none"); }, [layers.density, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
-    const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in Saved
+    const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in My reports
     (m.getSource("gp-incidents") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: list.map((i) => ({ type: "Feature", properties: { cls: statusClass(i), faded: i.verification === "nullified" || i.verification === "expired_unverified" || i.incident === "cleared", test: i.is_test, json: JSON.stringify(i) }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } })) });
   }, [live.list, layers.incidents, ready]);
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       <header className="nav-top">
         <a href="#/" className="nav-logo" aria-label="GeoPulse home"><Logo /></a>
         {tab === "map" && <PlaceSearch onPick={(p) => { setPins([{ ...p, role: "dest" }]); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 15.5, duration: 600 }); }} />}
-        {tab !== "map" && <div className="nav-title">{{ journey: "Plan a journey", report: "Report a hazard", saved: "Saved", about: "About this map" }[tab]}</div>}
+        {tab !== "map" && <div className="nav-title">{{ journey: "Plan a journey", report: "Report a hazard", saved: "My reports", about: "About this map" }[tab]}</div>}
       </header>
       {tab === "map" && (
         <div className="nav-fabs">
@@ -157,12 +157,13 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}
         {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
-        {tab === "saved" && <Saved onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
+        {tab === "journey" && <SavedPlaces onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
+        {tab === "saved" && <MyReportsScreen />}
         {tab === "about" && <About meta={meta} total={crashes.length} />}
       </section>
 
       <nav className="tabbar" aria-label="GeoPulse Navigate">
-        {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["saved", "Saved", Icon.star], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
+        {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
           <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
         ))}
       </nav>
@@ -289,15 +290,22 @@ function ReportFlow({ map }: { map: MLMap | null }) {
   );
 }
 
-function Saved({ onOpen }: { onOpen: (p: SavedPlace) => void }) {
+function SavedPlaces({ onOpen }: { onOpen: (p: SavedPlace) => void }) {
   const [saved, setSaved] = useLocal<SavedPlace[]>(KEYS.saved, []);
-  const [reports] = useLocal<CommunityReport[]>(KEYS.reports, []);
   return (
     <div className="sheet-body">
       <div className="label">Saved places ({saved.length})</div>
       {!saved.length ? <p className="muted">Tap a place on the map and choose “Save place”.</p> : <div className="list">{saved.map((p) => (
         <div key={p.id} className="list-row" style={{ cursor: "default" }}><button className="t linkbtn" onClick={() => onOpen(p)}>{p.name}</button><button className="btn ghost" onClick={() => setSaved((x) => x.filter((y) => y.id !== p.id))}>Remove</button></div>))}</div>}
-      <div className="label" style={{ marginTop: 10 }}>My hazard reports ({reports.length})</div>
+    </div>
+  );
+}
+
+function MyReportsScreen() {
+  const [reports] = useLocal<CommunityReport[]>(KEYS.reports, []);
+  return (
+    <div className="sheet-body">
+      <div className="label">My hazard reports ({reports.length})</div>
       {!reports.length ? <p className="muted">Reports you submit appear here with their review status.</p> : <div className="list">{reports.map((r) => (
         <div key={r.id} className="list-row" style={{ cursor: "default" }}><span className="t">{r.category}</span><span className={`pill ${{ "Pending review": "pending", Verified: "verified", Rejected: "rejected", Resolved: "resolved" }[r.status]}`}>{r.status}</span>
           <span className="m">{r.nearby || "Point on map"} · {new Date(r.submitted).toLocaleDateString("en-GB")}</span><span className="m">{r.status === "Pending review" ? "Awaiting review" : "Reviewed"}</span></div>))}</div>}

@@ -77,7 +77,7 @@ export function ConnectedReportFlow({ map, testMode }: { map: MLMap | null; test
     <div className="sheet-body">
       <h2>Report received</h2>
       <p>Reference <b>{done.id.slice(0, 8)}</b> · <span className="pill pending">Plausible · not yet verified</span>{done.is_test && <> · <b>TEST</b></>}</p>
-      <p className="muted">Sent to the shared GeoPulse review queue at {new Date(done.submitted_at).toLocaleTimeString("en-GB")} (server time). If nobody reviews it within 24 hours it will show as expired, which does not mean it was false. You can follow its status in Saved.</p>
+      <p className="muted">Sent to the shared GeoPulse review queue at {new Date(done.submitted_at).toLocaleTimeString("en-GB")} (server time). If nobody reviews it within 24 hours it will show as expired, which does not mean it was false. You can follow its status in My reports.</p>
       <div style={{ display: "flex", gap: 8 }}><a className="btn wide" href="#/navigate/saved">Follow my reports</a><button className="btn wide" onClick={reset}>Report another</button></div>
     </div>
   );

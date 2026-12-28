@@ -89,7 +89,7 @@ test("record the connected demo", async ({ browser }) => {
 
   // 4. Back on the phone
   await say("4 · Back on the phone: the citizen's own report now shows the reviewer's decision.");
-  await p.getByRole("link", { name: "Saved", exact: true }).click();
+  await p.getByRole("link", { name: "My reports", exact: true }).click();
   await expect(p.locator(`[data-report^="${ref}"]`)).toContainText("Verified", { timeout: 30_000 });
   await say("The phone loads the latest status from the shared backend: Verified, incident Active.", 4000);
   await p.getByRole("link", { name: "Map", exact: true }).click(); await pause(1200);
