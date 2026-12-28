@@ -56,3 +56,96 @@ test("citizen test report → reviewer verifies on another session → status sy
   await expect(p.locator(`[data-report^="${ref}"]`)).toContainText("Verified", { timeout: 30_000 });
   await phone.close(); await desk.close();
 });
+
+test("civic: report → verify → assign → resolve → dispute → re-resolve → confirm, synced to the citizen without reload", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const neighbour = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const desk = await browser.newContext();
+  const p = await phone.newPage(), n = await neighbour.newPage(), d = await desk.newPage();
+  const tag = `CIV ${Date.now().toString(36).replace(/\d/g, (x) => "abcdefghij"[+x])}`;
+
+  // 1–3. Citizen in demonstration (test) mode reports a persistent crossing hazard
+  await p.goto("/#/navigate/map");
+  await p.getByRole("button", { name: "Map layers" }).click();
+  await p.getByText("Test mode: show and send TEST reports").click();
+  await p.goto("/#/navigate/report");
+  await p.getByText("I am stopped somewhere safe").click(); await p.getByRole("button", { name: "Continue" }).click();
+  await p.getByRole("button", { name: "Pedestrian crossing hazard" }).click(); await p.getByRole("button", { name: "Continue" }).click();
+  await p.waitForFunction(() => (window as any).__gpMap?.isStyleLoaded());
+  await p.getByRole("button", { name: "Use the point under the cross" }).click();
+  await p.getByLabel("Add a short description (optional)").fill(tag);
+  await p.getByRole("button", { name: "Review" }).click();
+  await expect(p.getByText("Reports you send now are marked TEST")).toBeVisible();
+  await p.getByRole("button", { name: "Submit report" }).click();
+  await expect(p.getByText("Report received")).toBeVisible({ timeout: 20_000 });
+  const ref = (await p.locator("p b").first().textContent())!.trim();
+
+  // Citizen opens the public issue page and leaves it open for the rest of the test (no reloads)
+  await p.getByRole("link", { name: "Civic", exact: true }).click();
+  await p.locator(`[data-issue^="${ref}"]`).click({ timeout: 30_000 });
+  await expect(p.getByRole("heading", { name: "Pedestrian crossing hazard" })).toBeVisible();
+  await expect(p.getByText("Reported by a GeoPulse user")).toBeVisible();
+  await expect(p.getByText(/within 50 m of this point, 2020–2024/)).toBeVisible();
+  await expect(p.getByText("were not caused by it")).toBeVisible();
+
+  // A neighbour corroborates; the reporter cannot corroborate their own report
+  await expect(p.getByRole("button", { name: "I see this too" })).toHaveCount(0);
+  await n.goto("/#/navigate/map");
+  await n.getByRole("button", { name: "Map layers" }).click();
+  await n.getByText("Test mode: show and send TEST reports").click();
+  await n.getByRole("link", { name: "Civic", exact: true }).click();
+  await n.locator(`[data-issue^="${ref}"]`).click({ timeout: 30_000 });
+  await n.getByRole("button", { name: "I see this too" }).click();
+  await expect(n.getByRole("button", { name: "You confirmed this" })).toBeVisible({ timeout: 15_000 });
+
+  // 4–5. Reviewer verifies and assigns a demonstration department
+  await d.goto("/#/intel/community");
+  await d.getByLabel("Email").fill(process.env.E2E_REVIEWER_EMAIL!); await d.getByLabel("Password").fill(process.env.E2E_REVIEWER_PASSWORD!);
+  await d.getByRole("button", { name: "Sign in" }).click();
+  const row = d.locator(`[data-report^="${ref}"]`);
+  await expect(row).toBeVisible({ timeout: 30_000 }); await row.click();
+  await expect(d.getByRole("button", { name: "Assign" })).toBeDisabled(); // must verify first
+  await d.getByLabel("Reason for decision").fill("Confirmed by street photo");
+  await d.getByRole("button", { name: "Verify" }).click();
+  await d.getByLabel("Demonstration department").selectOption("Demo: Walking and cycling");
+  await d.getByLabel("Action note").fill("Crossing kerb assigned for repair");
+  const t0 = Date.now();
+  await d.getByRole("button", { name: "Assign" }).click();
+
+  // 6. Citizen sees it on the open page without a reload
+  await expect(p.getByText("Action: Assigned")).toBeVisible({ timeout: 15_000 });
+  console.log(`civic sync: citizen saw "Assigned" ${Date.now() - t0} ms after the reviewer clicked, no reload`);
+  await expect(p.getByText("1 person has confirmed they see this too.")).toBeVisible({ timeout: 15_000 });
+
+  // 7. Reviewer records progress and resolution with an evidence note
+  await d.getByLabel("Action note").fill("Crew on site");
+  await d.getByRole("button", { name: "In progress" }).click();
+  await expect(d.locator(".history")).toContainText("assigned → in_progress", { timeout: 15_000 });
+  await d.getByLabel("Action note").fill("Evidence: kerb rebuilt, photo on file");
+  await d.getByRole("button", { name: "Resolved" }).click();
+  await expect(d.locator(".history")).toContainText("in_progress → resolved", { timeout: 15_000 });
+
+  // 8. Citizen disputes, reviewer re-resolves, citizen confirms
+  await expect(p.getByRole("button", { name: "No, dispute it" })).toBeVisible({ timeout: 15_000 });
+  await p.getByRole("button", { name: "No, dispute it" }).click();
+  await p.getByLabel("What is still wrong? (shown to reviewers)").fill("The ramp is still too steep for a wheelchair");
+  await p.getByRole("button", { name: "Send dispute" }).click();
+  await expect(p.getByText("Reporter disputed the resolution")).toBeVisible({ timeout: 15_000 });
+  await d.getByRole("tab", { name: /Disputed resolutions/ }).click();
+  await d.locator(`[data-report^="${ref}"]`).click({ timeout: 15_000 });
+  await expect(d.getByText("Resolution disputed by the reporter")).toBeVisible();
+  await expect(d.getByText("The ramp is still too steep").first()).toBeVisible();
+  await d.getByLabel("Action note").fill("Re-inspected: ramp regraded, photo on file");
+  await d.getByRole("button", { name: "Resolved" }).click();
+  await expect(p.getByRole("button", { name: "Yes, it's fixed" })).toBeVisible({ timeout: 20_000 });
+  await p.getByRole("button", { name: "Yes, it's fixed" }).click();
+  await expect(p.getByText("Fix confirmed by reporter").first()).toBeVisible({ timeout: 15_000 });
+
+  // Privacy: the neighbour sees staff notes but not the reporter's own words
+  await expect(n.getByText("Re-inspected: ramp regraded")).toBeVisible({ timeout: 20_000 });
+  await expect(n.getByText("The ramp is still too steep")).toHaveCount(0);
+  // The original report text is unchanged in the staff view
+  await expect(d.locator(".original")).toContainText(tag);
+  await phone.close(); await neighbour.close(); await desk.close();
+});

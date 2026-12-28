@@ -8,6 +8,8 @@ import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
 import { GoogleView, visibleCentre } from "./GoogleView";
 import { Journey, type Progress } from "./journey";
+import { CivicDetail, CivicList, useCivic } from "./civic";
+import type { CivicIssue } from "../services/backend";
 import { ConnectedReportFlow, IncidentSheet, MyReports, statusClass, useIncidents } from "./live";
 import { backendReady, type PublicIncident } from "../services/backend";
 import type { Sev } from "../data/aggregate";
@@ -16,7 +18,7 @@ import { addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData,
 import { googleMapsUrl, searchPlaces, type Place, type Route } from "../services/geo";
 import { HAZARDS, KEYS, nowIso, uid, useLocal, type CommunityReport, type HazardCategory, type SavedPlace } from "../store/local";
 
-type Tab = "map" | "journey" | "report" | "saved" | "about";
+type Tab = "map" | "journey" | "report" | "civic" | "saved" | "about";
 type View = { kind: "junction" | "crash"; key: string; lat: number; lon: number; names: string[] };
 const VIEWS: Record<string, Filters> = {
   all: DEFAULT_FILTERS,
@@ -26,7 +28,7 @@ const VIEWS: Record<string, Filters> = {
 const VIEW_NAME: Record<string, string> = { all: "All injury crashes", serious: "Serious injuries", pedestrian: "Pedestrians hit" };
 
 export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]; meta: Meta; route: string[] }) {
-  const tab = (["map", "journey", "report", "saved", "about"].includes(route[0]) ? route[0] : "map") as Tab;
+  const tab = (["map", "journey", "report", "civic", "saved", "about"].includes(route[0]) ? route[0] : "map") as Tab;
   const el = useRef<HTMLDivElement>(null); const mapRef = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
   const [viewKey, setViewKey] = useState<keyof typeof VIEWS>("all");
@@ -42,6 +44,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [progress, setProgress] = useState<Progress>(null);
   const live = useIncidents(layers.test);
+  const civic = useCivic(layers.test);
+  const [civicSel, setCivicSel] = useState<CivicIssue | null>(null);
   const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
   const fc = useMemo(() => toFeatures(rows), [rows]);
 
@@ -71,10 +75,18 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         "circle-stroke-width": ["match", ["get", "cls"], "pending", 3, 2], "circle-opacity": ["case", ["get", "faded"], 0.6, 1], "circle-stroke-opacity": ["case", ["get", "faded"], 0.6, 1] } });
       map.addLayer({ id: "gp-incidents-glyph", type: "symbol", source: "gp-incidents", layout: { "text-field": ["case", ["get", "test"], "T", ["==", ["get", "cls"], "resolved"], "✓", "!"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "faded"], 10, 14], "text-allow-overlap": true },
         paint: { "text-color": ["match", ["get", "cls"], "verified", "#0b0c0a", "rejected", "#8d8b80", "#ecebe6"] } });
+      // Civic issues: shown only on the Civic tab, ringed by resolution so open and resolved read apart
+      map.addSource("gp-civic", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "gp-civic", type: "circle", source: "gp-civic", layout: { visibility: "none" }, paint: {
+        "circle-radius": ["case", ["get", "sel"], 13, 10], "circle-color": ["case", ["get", "resolved"], "#474c3f", "#0b0c0a"],
+        "circle-stroke-color": ["case", ["get", "resolved"], "#8fc49a", ["get", "disputed"], "#e8957d", "#c2812f"], "circle-stroke-width": ["case", ["get", "sel"], 4, 2.5] } });
+      map.addLayer({ id: "gp-civic-glyph", type: "symbol", source: "gp-civic", layout: { visibility: "none", "text-field": ["case", ["get", "test"], "T", ["get", "resolved"], "✓", "!"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-allow-overlap": true }, paint: { "text-color": "#ecebe6" } });
       map.addSource("gp-me", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "gp-me", type: "circle", source: "gp-me", paint: { "circle-radius": 8, "circle-color": "#ecebe6", "circle-stroke-color": "#2370cd", "circle-stroke-width": 3 } });
       setReady(true);
       map.on("click", (e) => {
+        const civ = map.getLayer("gp-civic") && map.getLayoutProperty("gp-civic", "visibility") === "visible" ? map.queryRenderedFeatures(e.point, { layers: ["gp-civic"] })[0] : undefined;
+        if (civ) { setCivicSel(JSON.parse(civ.properties.json)); return; }
         const inc = map.queryRenderedFeatures(e.point, { layers: ["gp-incidents"] })[0];
         if (inc) { setIncident(JSON.parse(inc.properties.json)); return; }
         const f = map.queryRenderedFeatures(e.point, { layers: ["gp-junctions", "gp-points"] })[0];
@@ -93,6 +105,13 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
     const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in My reports
     (m.getSource("gp-incidents") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: list.map((i) => ({ type: "Feature", properties: { cls: statusClass(i), faded: i.verification === "nullified" || i.verification === "expired_unverified" || i.incident === "cleared", test: i.is_test, json: JSON.stringify(i) }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } })) });
   }, [live.list, layers.incidents, ready]);
+  useEffect(() => {
+    const m = mapRef.current; if (!ready || !m) return;
+    const on = tab === "civic";
+    for (const id of ["gp-civic", "gp-civic-glyph"]) m.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    for (const id of ["gp-incidents", "gp-incidents-glyph"]) m.setLayoutProperty(id, "visibility", on ? "none" : "visible"); // one community layer at a time
+    (m.getSource("gp-civic") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: civic.list.map((i) => ({ type: "Feature", properties: { resolved: i.resolution === "resolved", disputed: i.resolution === "disputed", test: i.is_test, sel: civicSel?.id === i.id, json: JSON.stringify(i) }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } })) });
+  }, [civic.list, civicSel, tab, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
     (m.getSource("gp-me") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: progress ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [progress.lon, progress.lat] } }] : [] });
@@ -125,7 +144,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       <header className="nav-top">
         <a href="#/" className="nav-logo" aria-label="GeoPulse home"><Logo /></a>
         {tab === "map" && <PlaceSearch onPick={(p) => { setPins([{ ...p, role: "dest" }]); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 15.5, duration: 600 }); }} />}
-        {tab !== "map" && <div className="nav-title">{{ journey: "Plan a journey", report: "Report a hazard", saved: "My reports", about: "About this map" }[tab]}</div>}
+        {tab !== "map" && <div className="nav-title">{{ journey: "Plan a journey", report: "Report a hazard", civic: "Community issues", saved: "My reports", about: "About this map" }[tab]}</div>}
       </header>
       {tab === "map" && (
         <div className="nav-fabs">
@@ -158,12 +177,14 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
         {tab === "journey" && <SavedPlaces onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
+        {tab === "civic" && (civicSel ? <CivicDetail issue={civicSel} crashes={crashes} onBack={() => setCivicSel(null)} />
+          : <CivicList state={civic} crashes={crashes} testMode={layers.test} onOpen={(i) => { setCivicSel(i); mapRef.current?.easeTo({ center: [i.lon, i.lat], zoom: 16.5 }); }} />)}
         {tab === "saved" && <MyReportsScreen />}
         {tab === "about" && <About meta={meta} total={crashes.length} />}
       </section>
 
       <nav className="tabbar" aria-label="GeoPulse Navigate">
-        {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
+        {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["civic", "Civic", Icon.community], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
           <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
         ))}
       </nav>

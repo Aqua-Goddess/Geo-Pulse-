@@ -27,9 +27,17 @@ export const VERIFICATION_HELP: Record<Verification, string> = {
 };
 export const INCIDENT_NAME: Record<IncidentStatus, string> = { active: "Active", cleared: "Cleared", unknown: "Status unknown" };
 
+// GeoPulse Civic: resolution is tracked separately from verification. Departments are demonstration labels only.
+export type Resolution = "open" | "acknowledged" | "assigned" | "in_progress" | "resolved" | "disputed";
+export const RESOLUTION_NAME: Record<Resolution, string> = { open: "Open", acknowledged: "Acknowledged", assigned: "Assigned", in_progress: "In progress", resolved: "Resolved", disputed: "Disputed" };
+export const RESOLUTION_CLASS: Record<Resolution, string> = { open: "pending", acknowledged: "pending", assigned: "verified", in_progress: "verified", resolved: "resolved", disputed: "disputed" };
+export const DEPARTMENTS = ["Demo: Roads maintenance", "Demo: Traffic signals", "Demo: Walking and cycling"] as const;
+export interface CivicIssue { id: string; category: Category; lat: number; lon: number; verification: Verification; resolution: Resolution; department: string | null; corroborations: number; confirmed: boolean; submitted_at: string; last_update: string; is_test: boolean; mine: boolean; corroborated_by_me: boolean; }
+export interface TimelineEvent { at: string; kind: "submitted" | "verification" | "incident" | "resolution" | "feedback"; prev_status: string | null; new_status: string | null; actor_role: "citizen" | "reviewer" | "admin" | "system"; department: string | null; note: string | null; }
+
 export interface PublicIncident { id: string; category: Category; lat: number; lon: number; verification: Verification; incident: IncidentStatus; submitted_at: string; expires_at: string; updated_at: string; is_test: boolean; }
-export interface ReportRow extends PublicIncident { description: string | null; location_source: "map_pin" | "gps"; location_accuracy_m: number | null; reporter_id: string; last_event_at: string | null; }
-export interface ReportEvent { id: number; report_id: string; kind: "verification" | "incident" | "redaction"; prev_status: string | null; new_status: string; actor_id: string | null; actor_role: string; reason: string; created_at: string; }
+export interface ReportRow extends PublicIncident { description: string | null; location_source: "map_pin" | "gps"; location_accuracy_m: number | null; reporter_id: string; last_event_at: string | null; resolution?: Resolution; department?: string | null; }
+export interface ReportEvent { id: number; report_id: string; kind: "verification" | "incident" | "redaction" | "resolution" | "feedback"; department?: string | null; prev_status: string | null; new_status: string; actor_id: string | null; actor_role: string; reason: string; created_at: string; }
 export interface Annotation { id: number; report_id: string; author_id: string; note: string; created_at: string; }
 
 /** Anonymous Supabase session for citizens: no email, name or phone is collected. */

@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { distanceToLine } from "../data/aggregate";
 import { MiniMap } from "../ds/charts";
 import { fmt, StateMessage } from "../ds/components";
-import { CATEGORIES, CATEGORY_NAME, INCIDENT_NAME, VERIFICATION_HELP, VERIFICATION_NAME, friendlyError, staff as sb, type Annotation, type ReportEvent, type ReportRow, type Verification } from "../services/backend";
+import { CATEGORIES, CATEGORY_NAME, DEPARTMENTS, INCIDENT_NAME, RESOLUTION_NAME, type Resolution, VERIFICATION_HELP, VERIFICATION_NAME, friendlyError, staff as sb, type Annotation, type ReportEvent, type ReportRow, type Verification } from "../services/backend";
 import { ago, StatusPill } from "../navigate/live";
 import { useIntel } from "./state";
+import { ResolutionPill } from "../navigate/civic";
 
 type Role = "officer" | "reviewer" | "admin";
-const TABS: (Verification | "all")[] = ["plausible", "verified", "nullified", "expired_unverified", "all"];
+const TABS: (Verification | "disputed" | "all")[] = ["plausible", "verified", "nullified", "expired_unverified", "disputed", "all"];
 const left = (iso: string) => { const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000); return m <= 0 ? "past 24 h" : m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h ${m % 60} min left`; };
 
 export default function Monitor() {
@@ -67,10 +68,10 @@ function Queue({ role, email }: { role: Role; email: string }) {
     return () => { sb!.removeChannel(ch); clearInterval(t); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = useMemo(() => (rows ?? []).filter((r) => (tab === "all" || r.verification === tab) && (!cat || r.category === cat) && (showTest || !r.is_test)
+  const shown = useMemo(() => (rows ?? []).filter((r) => (tab === "all" || (tab === "disputed" ? r.resolution === "disputed" : r.verification === tab)) && (!cat || r.category === cat) && (showTest || !r.is_test)
     && (!q || r.id.startsWith(q) || (r.description ?? "").toLowerCase().includes(q.toLowerCase()))), [rows, tab, cat, q, showTest]);
   const cur = rows?.find((r) => r.id === openId) ?? shown[0];
-  const count = (v: Verification) => (rows ?? []).filter((r) => r.verification === v && (showTest || !r.is_test)).length;
+  const count = (v: Verification | "disputed") => (rows ?? []).filter((r) => (v === "disputed" ? r.resolution === "disputed" : r.verification === v) && (showTest || !r.is_test)).length;
 
   return (
     <div className="screen">
@@ -80,7 +81,7 @@ function Queue({ role, email }: { role: Role; email: string }) {
       </div>
       <StateMessage kind="notice" title="Separate from official records">Community reports are observations received by GeoPulse. They are never merged with or counted in the CBS collision figures, and they are not comprehensive.</StateMessage>
       {err && <StateMessage kind="error" title="Could not load reports">{err}</StateMessage>}
-      <div className="tabs" role="tablist">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t === "all" ? "All" : VERIFICATION_NAME[t]}{t !== "all" ? ` (${count(t)})` : ""}</button>)}</div>
+      <div className="tabs" role="tablist">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t === "all" ? "All" : t === "disputed" ? "Disputed resolutions" : VERIFICATION_NAME[t]}{t !== "all" ? ` (${count(t)})` : ""}</button>)}</div>
       <div className="toolbar">
         <input className="select" placeholder="Search ID or description" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search reports" />
         <select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">All categories</option>{CATEGORIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
@@ -94,7 +95,7 @@ function Queue({ role, email }: { role: Role; email: string }) {
               {!shown.length && <p className="muted">0 reports in this view.</p>}
               {shown.map((r) => (
                 <button key={r.id} className="list-row" aria-current={cur?.id === r.id} onClick={() => setOpenId(r.id)} data-report={r.id}>
-                  <span className="t">{CATEGORY_NAME[r.category]}{r.is_test ? " · TEST" : ""}</span><StatusPill i={r} />
+                  <span className="t">{CATEGORY_NAME[r.category]}{r.is_test ? " · TEST" : ""}</span><span className="pills"><StatusPill i={r} />{r.resolution && <ResolutionPill r={r.resolution} />}</span>
                   <span className="m">{ago(r.submitted_at)} · {r.id.slice(0, 8)}</span><span className="m">{r.verification === "plausible" ? left(r.expires_at) : ""}</span>
                 </button>))}
             </div>
@@ -114,10 +115,18 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
     const { error } = await sb!.rpc("review_report", { p_report: r.id, p_kind: kind, p_new: status, p_reason: reason });
     setBusy(false); if (error) setErr(error.message); else { setReason(""); onChange(); }
   };
+  const [action, setAction] = useState(""); const [dept, setDept] = useState<string>(r.department ?? DEPARTMENTS[0]);
+  const resolve = async (status: Resolution) => {
+    setBusy(true); setErr("");
+    const { error } = await sb!.rpc("review_report", { p_report: r.id, p_kind: "resolution", p_new: status, p_reason: action, p_department: status === "assigned" ? dept : null });
+    setBusy(false); if (error) setErr(error.message); else { setAction(""); onChange(); }
+  };
+  const res = r.resolution ?? "open";
+  const dispute = [...events].reverse().find((e) => e.kind === "resolution" && e.new_status === "disputed");
   const addNote = async () => { setBusy(true); setErr(""); const { error } = await sb!.from("annotations").insert({ report_id: r.id, note }); setBusy(false); if (error) setErr(error.message); else { setNote(""); onChange(); } };
   const history = [
     { at: r.submitted_at, who: "Citizen (anonymous)", text: "Report submitted" },
-    ...events.map((e) => ({ at: e.created_at, who: e.actor_role === "system" ? "System (scheduled)" : `${e.actor_role} ${e.actor_id?.slice(0, 8) ?? ""}`, text: `${e.kind === "redaction" ? "Description redacted" : `${e.kind === "verification" ? "Verification" : "Incident"}: ${e.prev_status ?? "—"} → ${e.new_status}`} · ${e.reason}` })),
+    ...events.map((e) => ({ at: e.created_at, who: e.actor_role === "system" ? "System (scheduled)" : `${e.actor_role} ${e.actor_id?.slice(0, 8) ?? ""}`, text: `${e.kind === "redaction" ? "Description redacted" : e.kind === "feedback" ? "Reporter confirmed the fix" : `${{ verification: "Verification", incident: "Incident", resolution: "Resolution" }[e.kind as "verification"] ?? e.kind}: ${e.prev_status ?? "—"} → ${e.new_status}${e.department ? ` (${e.department})` : ""}`} · ${e.reason}` })),
     ...notes.map((n) => ({ at: n.created_at, who: `Officer ${n.author_id.slice(0, 8)}`, text: `Note: ${n.note}` })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const reviewer = role === "reviewer" || role === "admin";
@@ -146,6 +155,16 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
           <span className="muted">Incident:</span>
           {(["active", "cleared", "unknown"] as const).map((s) => <button key={s} className="btn ghost" disabled={busy || reason.trim().length < 3 || r.incident === s || (s === "active" && r.verification !== "verified")} onClick={() => review("incident", s)}>{INCIDENT_NAME[s]}</button>)}
         </div>
+      </div>}
+      {reviewer && <div className="resolution-box" aria-label="Corrective action">
+        <div className="label">Corrective action · demonstration department</div>
+        <p className="muted">Resolution: <ResolutionPill r={res} />{r.department ? ` · ${r.department}` : ""}. Departments here are demonstration labels; nothing is sent to a real authority.</p>
+        {res === "disputed" && <StateMessage kind="notice" title="Resolution disputed by the reporter">{dispute ? `“${dispute.reason}”` : ""} Re-inspect, then mark In progress or Resolved again with new evidence.</StateMessage>}
+        {r.verification !== "verified" && <p className="muted">Verify the report before assigning or resolving it. It can be acknowledged now.</p>}
+        <select className="select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Demonstration department">{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select>
+        <textarea className="select" placeholder="Action note (required; for Resolved, describe the evidence)" value={action} onChange={(e) => setAction(e.target.value)} maxLength={500} aria-label="Action note" />
+        <div className="btnrow">{(["acknowledged", "assigned", "in_progress", "resolved"] as const).map((s) =>
+          <button key={s} className={s === "resolved" ? "btn" : "btn ghost"} disabled={busy || action.trim().length < 3 || (res === s && s !== "resolved") || res === s || (s !== "acknowledged" && r.verification !== "verified") || r.verification === "nullified"} onClick={() => resolve(s)}>{s === "assigned" ? "Assign" : RESOLUTION_NAME[s]}</button>)}</div>
       </div>}
       {!reviewer && <p className="muted">Officers can monitor and add notes. Verification decisions are made by authorised reviewers.</p>}
       <div className="label">Investigator notes</div>
