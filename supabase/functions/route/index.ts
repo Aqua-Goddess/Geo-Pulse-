@@ -1,5 +1,5 @@
 // Supabase Edge Function "route": server-side proxy to openrouteservice (HeiGIT) so the API key never reaches the browser.
-// Secret: ORS_API_KEY (Supabase › Edge Functions › Secrets). Optional: ALLOWED_ORIGINS (comma-separated).
+// Secret: ORS_API_KEY (Supabase > Edge Functions > Secrets). Optional: ALLOWED_ORIGINS (comma-separated).
 // Endpoint verified 2026-12-28: POST https://api.heigit.org/openrouteservice/v2/directions/{profile}/geojson, key in Authorization header.
 // HeiGIT Standard plan (free): 2,000 directions/day, 40/minute.
 const ORS = "https://api.heigit.org/openrouteservice/v2/directions";
@@ -50,6 +50,6 @@ Deno.serve(async (req) => {
     metres: f.properties.summary?.distance ?? 0,
     seconds: f.properties.summary?.duration ?? 0,
     steps: (seg.steps ?? []).map((s: any) => ({ instruction: s.instruction, name: s.name, distance: s.distance, duration: s.duration, type: s.type, wayPoints: s.way_points })),
-    provider: "openrouteservice (HeiGIT), © OpenStreetMap contributors",
+    provider: "openrouteservice (HeiGIT), \u00a9 OpenStreetMap contributors",
   }, 200, h);
 });
