@@ -44,6 +44,8 @@ test("record the connected demo", async ({ browser }) => {
   await p.getByRole("link", { name: "Map", exact: true }).click(); await pause(800);
   await p.getByRole("button", { name: "Map layers" }).click(); await pause(900);
   await p.getByText("Test mode: show and send TEST reports").click(); await pause(1200);
+  // guard: the demo must never send a report that the public map would show as genuine
+  await expect.poll(() => pf.evaluate(() => JSON.parse(localStorage.getItem("geopulse:v1:navigate-layers") || "{}").test)).toBe(true);
   await p.getByRole("button", { name: "Map layers" }).click().catch(() => {});
   await p.getByRole("link", { name: "Report", exact: true }).click(); await pause(1000);
   await say("Safety first: GeoPulse is not an emergency service, and the citizen confirms they are not driving.", 2800);
@@ -56,6 +58,8 @@ test("record the connected demo", async ({ browser }) => {
   await p.getByRole("button", { name: "Use the point under the cross" }).click(); await pause(900);
   await p.getByLabel("Add a short description (optional)").pressSequentially("Deep pothole in the right lane", { delay: 45 }); await pause(700);
   await p.getByRole("button", { name: "Review" }).click(); await pause(2200);
+  await expect(p.getByText("Reports you send now are marked TEST")).toBeVisible();
+  await expect(p.getByText("Pothole · TEST")).toBeVisible();
   await p.getByRole("button", { name: "Submit report" }).click();
   await expect(p.getByText("Report received")).toBeVisible({ timeout: 20_000 });
   const ref = (await p.locator("p b").first().textContent())!.trim();

@@ -90,7 +90,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density ? "visible" : "none"); }, [layers.density, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
-    const list = layers.incidents ? live.list : [];
+    const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in Saved
     (m.getSource("gp-incidents") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: list.map((i) => ({ type: "Feature", properties: { cls: statusClass(i), faded: i.verification === "nullified" || i.verification === "expired_unverified" || i.incident === "cleared", test: i.is_test, json: JSON.stringify(i) }, geometry: { type: "Point", coordinates: [i.lon, i.lat] } })) });
   }, [live.list, layers.incidents, ready]);
   useEffect(() => {
@@ -145,7 +145,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           <div className="label live-tag">Reported to GeoPulse (last 48 h)</div>
           {backendReady ? <>
             <label className="check"><input type="checkbox" checked={layers.incidents} onChange={(e) => setLayers({ ...layers, incidents: e.target.checked })} /><span className="sw inc">!</span><span>Community reports {live.state === "error" ? "(unavailable)" : live.state === "loading" ? "(loading…)" : `(${live.list.length})`}</span></label>
-            <ul className="inc-key"><li><span className="sw inc pending">!</span>Plausible, not verified</li><li><span className="sw inc verified">!</span>Verified active</li><li><span className="sw inc resolved">✓</span>Cleared</li><li><span className="sw inc rejected">!</span>Expired or nullified</li></ul>
+            <ul className="inc-key"><li><span className="sw inc pending">!</span>Plausible, not verified</li><li><span className="sw inc verified">!</span>Verified active</li><li><span className="sw inc rejected">!</span>Expired or nullified</li></ul>
             <label className="check"><input type="checkbox" checked={layers.test} onChange={(e) => setLayers({ ...layers, test: e.target.checked })} /><span className="sw inc">T</span><span>Test mode: show and send TEST reports</span></label>
           </> : <p className="muted">Shared reporting is not connected in this version.</p>}
         </div>
