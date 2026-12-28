@@ -71,11 +71,16 @@ export function CivicList({ state, crashes, testMode, onOpen }: { state: ReturnT
 
 const STEP_LABEL = (e: TimelineEvent) =>
   e.kind === "submitted" ? "Reported by a GeoPulse user"
-  : e.kind === "feedback" ? "Reporter confirmed the fix"
+  : e.kind === "feedback" ? "Community member confirmed the fix"
   : e.kind === "verification" ? (e.new_status === "expired_unverified" ? "Not reviewed within 24 hours (still open, not judged false)" : `Verification: ${VERIFICATION_NAME[e.new_status as Verification] ?? e.new_status}`)
-  : e.kind === "resolution" ? (e.actor_role === "citizen" ? "Reporter disputed the resolution" : `Action: ${RESOLUTION_NAME[e.new_status as Resolution] ?? e.new_status}`)
+  : e.kind === "resolution" ? (e.actor_role === "citizen" ? "Community member disputed the resolution" : `Action: ${RESOLUTION_NAME[e.new_status as Resolution] ?? e.new_status}`)
   : `Incident status: ${e.new_status}`;
-const WHO: Record<TimelineEvent["actor_role"], string> = { citizen: "Citizen", reviewer: "Demonstration reviewer", admin: "Demonstration administrator", system: "Automatic" };
+const WHO: Record<TimelineEvent["actor_role"], string> = { citizen: "Community member", reviewer: "Demonstration reviewer (simulated)", admin: "Demonstration administrator (simulated)", system: "Automatic" };
+const RESULT = (e: TimelineEvent) =>
+  e.kind === "submitted" ? <VerificationPill v="plausible" />
+  : e.kind === "verification" && e.new_status ? <VerificationPill v={e.new_status as Verification} />
+  : e.kind === "resolution" && e.new_status ? <ResolutionPill r={e.new_status as Resolution} />
+  : e.kind === "feedback" ? <span className="pill resolved">Fix confirmed</span> : null;
 
 export function CivicDetail({ issue, crashes, onBack }: { issue: CivicIssue; crashes: Crash[]; onBack: () => void }) {
   const [tl, setTl] = useState<TimelineEvent[] | null>(null);
@@ -104,48 +109,66 @@ export function CivicDetail({ issue, crashes, onBack }: { issue: CivicIssue; cra
     try { await citizenSession(); const { error } = await fn(); setMsg(error ? friendlyError(error) : done); if (!error) { setDisputing(false); setWhy(""); dispatchEvent(new Event("geopulse-civic")); } }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
+  const eligible = !cur.mine && cur.resolution !== "resolved";
+  const awaiting = [
+    cur.corroborations === 0 && cur.resolution !== "resolved" ? "No other community member has confirmed this hazard yet." : "",
+    cur.verification === "plausible" || cur.verification === "expired_unverified" ? "Awaiting review by a demonstration reviewer. The issue stays open while it waits." : "",
+    cur.verification === "verified" && cur.resolution === "open" ? "Verified. Awaiting acknowledgement by a responsible department." : "",
+  ].filter(Boolean);
+  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <div className="sheet-body civic">
-      <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onBack}>← All issues</button>
+      <button className="btn ghost back" onClick={onBack}>← All issues</button>
       <div className="sheet-head"><div><span className="label live-tag">Reported to GeoPulse{cur.is_test ? " · TEST" : ""}</span><h2>{CATEGORY_NAME[cur.category]}</h2>
         <div className="muted">Reference {cur.id.slice(0, 8)} · reported {ago(cur.submitted_at)} · updated {ago(cur.last_update)}</div></div></div>
-      <div className="pills" aria-label="Status"><VerificationPill v={cur.verification} /><ResolutionPill r={cur.resolution} />{cur.confirmed && <span className="pill resolved">Fix confirmed by reporter</span>}</div>
-      <p className="muted">{VERIFICATION_HELP[cur.verification]}{cur.department ? ` Assigned to ${cur.department} (a demonstration department, not a real authority).` : ""}</p>
-      {cur.is_test && <StateMessage kind="notice" title="Test issue">Created for a demonstration. It is not a real road issue and was not sent to any authority.</StateMessage>}
+      <dl className="status-grid">
+        <div><dt>Verification</dt><dd><VerificationPill v={cur.verification} /></dd></div>
+        <div><dt>Resolution</dt><dd><ResolutionPill r={cur.resolution} />{cur.confirmed && <span className="pill resolved">Fix confirmed</span>}</dd></div>
+        {cur.department && <div className="wide"><dt>Responsible department</dt><dd>{cur.department} <span className="sim">Simulated</span></dd></div>}
+      </dl>
+      <p className="muted">{VERIFICATION_HELP[cur.verification]}</p>
+      {cur.is_test && <StateMessage kind="notice" title="Demonstration issue">Created for a demonstration. It is not a real road issue and was not sent to any authority.</StateMessage>}
 
-      <section aria-label="Community">
-        <div className="label">Community</div>
-        <p>{cur.corroborations ? `${cur.corroborations} ${cur.corroborations === 1 ? "person has" : "people have"} confirmed they see this too.` : "Nobody else has confirmed this yet."}</p>
-        {!cur.mine && cur.resolution !== "resolved" && <button className="btn" disabled={busy || cur.corroborated_by_me} onClick={() => act(() => supabase!.from("corroborations").insert({ report_id: cur.id }), "Thanks. Your confirmation was added.")}>
-          {cur.corroborated_by_me ? "You confirmed this" : "I see this too"}</button>}
-        {cur.mine && cur.resolution === "resolved" && !cur.confirmed && (
+      <section className="card" aria-label="Community confirmations">
+        <div className="card-row"><span className="big">{cur.corroborations}</span>
+          <span>independent community confirmation{cur.corroborations === 1 ? "" : "s"}{cur.last_corroborated ? <><br /><span className="muted">latest {ago(cur.last_corroborated)}</span></> : null}</span></div>
+        {eligible && cur.verification !== "nullified" && <button className="btn primary wide" disabled={busy || cur.corroborated_by_me} onClick={() => act(() => supabase!.from("corroborations").insert({ report_id: cur.id }), "Thanks. Your confirmation was added.")}>
+          {cur.corroborated_by_me ? "You confirmed this hazard still exists" : "Confirm hazard still exists"}</button>}
+        <p className="muted small">Confirmations help reviewers prioritise. They are not official verification, and each person can confirm once.</p>
+        {cur.can_respond && cur.resolution === "resolved" && !cur.confirmed && (
           <div className="respond">
-            <p><b>Was it fixed?</b> Only you, as the reporter, can confirm or dispute the resolution.</p>
-            {!disputing ? <div style={{ display: "flex", gap: 8 }}>
+            <p><b>Is the problem fixed?</b> {cur.mine ? "As the reporter" : "As someone who confirmed this hazard"}, you can confirm the fix or dispute it if the problem persists.</p>
+            {!disputing ? <div className="btnrow">
               <button className="btn" disabled={busy} onClick={() => act(() => supabase!.rpc("citizen_respond", { p_report: cur.id, p_confirm: true, p_reason: null }), "Thanks. Your confirmation was recorded.")}>Yes, it's fixed</button>
               <button className="btn ghost" disabled={busy} onClick={() => setDisputing(true)}>No, dispute it</button></div>
-            : <><label className="label" htmlFor="why">What is still wrong? (shown to reviewers)</label>
-              <textarea id="why" rows={2} maxLength={280} value={why} onChange={(e) => setWhy(e.target.value)} />
+            : <><label className="field-label" htmlFor="why">What is still wrong? (shown to reviewers)</label>
+              <textarea id="why" className="select" rows={2} maxLength={280} value={why} onChange={(e) => setWhy(e.target.value)} />
               <button className="btn" disabled={busy || why.trim().length < 3} onClick={() => act(() => supabase!.rpc("citizen_respond", { p_report: cur.id, p_confirm: false, p_reason: why }), "Your dispute was sent to the reviewers.")}>Send dispute</button></>}
           </div>)}
         {msg && <p className="muted" role="status">{msg}</p>}
       </section>
 
       <section aria-label="Accountability timeline">
-        <div className="label">Accountability timeline</div>
+        <h3 className="section-title">Accountability timeline</h3>
         {!tl ? <StateMessage kind="loading" /> : <ol className="timeline">{tl.map((e, n) => (
-          <li key={n} data-step={e.kind + ":" + (e.new_status ?? "")}><span className="t">{STEP_LABEL(e)}</span>
-            <span className="m">{new Date(e.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · {WHO[e.actor_role]}{e.department ? ` · ${e.department}` : ""}</span>
-            {e.note && e.kind !== "submitted" && <span className="m note">“{e.note}”</span>}</li>))}</ol>}
+          <li key={n} data-step={e.kind + ":" + (e.new_status ?? "")}>
+            <div className="tl-head"><span className="t">{STEP_LABEL(e)}</span>{RESULT(e)}</div>
+            <span className="m">{when(e.at)} · {e.department ? `${e.department} (simulated)` : WHO[e.actor_role]}</span>
+            {e.note && e.kind !== "submitted" && <span className="note"><span className="k">{e.kind === "resolution" && e.new_status === "resolved" ? "Evidence" : "Reason"}:</span> {e.note}</span>}</li>))}</ol>}
+        {tl && awaiting.length > 0 && <StateMessage kind="empty" title="Waiting for the next step">{awaiting.join(" ")}</StateMessage>}
       </section>
 
-      <section aria-label="Recorded crashes nearby">
-        <div className="label">Historical context, not a cause</div>
-        <div className="big-stat"><span className="v">{fmt(near.length)}</span><span>police-recorded injury crash{near.length === 1 ? "" : "es"} within {CIVIC_RADIUS_M} m of this point, 2020–2024</span></div>
+      <section className="card" aria-label="Recorded crashes nearby">
+        <h3 className="section-title">Recorded injury crashes nearby</h3>
+        <div className="card-row"><span className="big">{fmt(near.length)}</span><span>police-recorded injury crash{near.length === 1 ? "" : "es"}<br /><span className="muted">within {CIVIC_RADIUS_M} m · 2020–2024</span></span></div>
         <div className="sev-row"><span><i className="dot f" />{sev.f} fatal</span><span><i className="dot s" />{sev.s} severe</span><span><i className="dot l" />{fmt(sev.l)} light</span></div>
-        <p className="muted">From CBS records with an exact location, measured as a straight-line distance from the reported point. These crashes are not linked to this report and were not caused by it. None nearby does not mean the place is safe.</p>
+        <p className="disclaimer">Historical crash records provide local context but do not establish that the reported hazard caused these crashes. No recorded crashes does not mean a location is safe.</p>
+        <details className="about"><summary>About this data</summary>
+          <p>Source: Central Bureau of Statistics public-use file of police-recorded injury road crashes, Tel Aviv-Yafo, 2020–2024, via data.gov.il. Only crashes with an exact location are counted; 777 approximately located crashes are left out.</p>
+          <p>Distance is the straight-line distance from the reported point, rounded to about 10 m for display. It is not matched to individual roads, so crashes on a nearby parallel or crossing street can be included. Crashes without injury are not in the data.</p>
+        </details>
       </section>
-      <p className="muted">Reports show only what GeoPulse users send. Reviewers and departments in this prototype are demonstration accounts; nothing is sent to a real authority.</p>
+      <p className="muted small">Reports show only what GeoPulse users send. Reviewers and departments in this prototype are simulated institutional participants; nothing is sent to a real authority.</p>
     </div>
   );
 }

@@ -13,8 +13,8 @@ import type { CivicIssue } from "../services/backend";
 import { ConnectedReportFlow, IncidentSheet, MyReports, statusClass, useIncidents } from "./live";
 import { backendReady, type PublicIncident } from "../services/backend";
 import type { Sev } from "../data/aggregate";
-import { fmt } from "../ds/components";
-import { addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData, setSelected, SEV_HEX, TA_BOUNDS } from "../map/mapCore";
+import { fmt, StateMessage } from "../ds/components";
+import { NO_MAP_MESSAGE, webglAvailable, addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData, setSelected, SEV_HEX, TA_BOUNDS } from "../map/mapCore";
 import { googleMapsUrl, searchPlaces, type Place, type Route } from "../services/geo";
 import { HAZARDS, KEYS, nowIso, uid, useLocal, type CommunityReport, type HazardCategory, type SavedPlace } from "../store/local";
 
@@ -46,11 +46,13 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const live = useIncidents(layers.test);
   const civic = useCivic(layers.test);
   const [civicSel, setCivicSel] = useState<CivicIssue | null>(null);
+  const [noMap, setNoMap] = useState(false);
   const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
   const fc = useMemo(() => toFeatures(rows), [rows]);
 
   useEffect(() => {
     const narrow = innerWidth < 760;
+    if (!webglAvailable()) { setNoMap(true); return; }
     const map = createMap(el.current!, { padding: narrow ? { top: 64, bottom: 330, left: 16, right: 16 } : { top: 40, bottom: 40, left: 440, right: 40 } });
     document.title = "GeoPulse Navigate · Tel Aviv-Yafo";
     mapRef.current = map;
@@ -139,6 +141,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
 
   return (
     <div className="nav-app">
+      {noMap && <div className="map-fallback" role="status"><StateMessage kind="error" title="Map unavailable">{NO_MAP_MESSAGE}</StateMessage></div>}
       <div ref={el} className="nav-map" role="region" aria-label="Map of recorded injury crashes" hidden={basemap === "google"} />
       {basemap === "google" && <GoogleView fc={fc} selectedKey={view?.key} routeLine={routeLine} onPick={setView} />}
       <header className="nav-top">

@@ -87,17 +87,19 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await expect(p.getByRole("heading", { name: "Pedestrian crossing hazard" })).toBeVisible();
   await expect(p.getByText("Reported by a GeoPulse user")).toBeVisible();
   await expect(p.getByText(/within 50 m of this point, 2020–2024/)).toBeVisible();
-  await expect(p.getByText("were not caused by it")).toBeVisible();
+  await expect(p.getByText("do not establish that the reported hazard caused these crashes")).toBeVisible();
+  await expect(p.getByText("About this data")).toBeVisible();
 
   // A neighbour corroborates; the reporter cannot corroborate their own report
-  await expect(p.getByRole("button", { name: "I see this too" })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Confirm hazard still exists" })).toHaveCount(0); // not on your own report
+  await expect(p.getByText("Waiting for the next step")).toBeVisible();
   await n.goto("/#/navigate/map");
   await n.getByRole("button", { name: "Map layers" }).click();
   await n.getByText("Test mode: show and send TEST reports").click();
   await n.getByRole("link", { name: "Civic", exact: true }).click();
   await n.locator(`[data-issue^="${ref}"]`).click({ timeout: 30_000 });
-  await n.getByRole("button", { name: "I see this too" }).click();
-  await expect(n.getByRole("button", { name: "You confirmed this" })).toBeVisible({ timeout: 15_000 });
+  await n.getByRole("button", { name: "Confirm hazard still exists" }).click();
+  await expect(n.getByRole("button", { name: "You confirmed this hazard still exists" })).toBeDisabled({ timeout: 15_000 }); // no duplicate confirmations
 
   // 4–5. Reviewer verifies and assigns a demonstration department
   await d.goto("/#/intel/community");
@@ -116,7 +118,9 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   // 6. Citizen sees it on the open page without a reload
   await expect(p.getByText("Action: Assigned")).toBeVisible({ timeout: 15_000 });
   console.log(`civic sync: citizen saw "Assigned" ${Date.now() - t0} ms after the reviewer clicked, no reload`);
-  await expect(p.getByText("1 person has confirmed they see this too.")).toBeVisible({ timeout: 15_000 });
+  await expect(p.locator("[aria-label='Community confirmations'] .big")).toHaveText("1", { timeout: 15_000 });
+  await expect(p.getByText("Verified").first()).toBeVisible(); // verification reached the citizen
+  await expect(p.getByText("Demo: Walking and cycling").first()).toBeVisible(); // responsible department shown
 
   // 7. Reviewer records progress and resolution with an evidence note
   await d.getByLabel("Action note").fill("Crew on site");
@@ -131,7 +135,7 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await p.getByRole("button", { name: "No, dispute it" }).click();
   await p.getByLabel("What is still wrong? (shown to reviewers)").fill("The ramp is still too steep for a wheelchair");
   await p.getByRole("button", { name: "Send dispute" }).click();
-  await expect(p.getByText("Reporter disputed the resolution")).toBeVisible({ timeout: 15_000 });
+  await expect(p.getByText("Community member disputed the resolution")).toBeVisible({ timeout: 15_000 });
   await d.getByRole("tab", { name: /Disputed resolutions/ }).click();
   await d.locator(`[data-report^="${ref}"]`).click({ timeout: 15_000 });
   await expect(d.getByText("Resolution disputed by the reporter")).toBeVisible();
@@ -140,7 +144,7 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await d.getByRole("button", { name: "Resolved" }).click();
   await expect(p.getByRole("button", { name: "Yes, it's fixed" })).toBeVisible({ timeout: 20_000 });
   await p.getByRole("button", { name: "Yes, it's fixed" }).click();
-  await expect(p.getByText("Fix confirmed by reporter").first()).toBeVisible({ timeout: 15_000 });
+  await expect(p.getByText("Fix confirmed").first()).toBeVisible({ timeout: 15_000 });
 
   // Privacy: the neighbour sees staff notes but not the reporter's own words
   await expect(n.getByText("Re-inspected: ramp regraded")).toBeVisible({ timeout: 20_000 });

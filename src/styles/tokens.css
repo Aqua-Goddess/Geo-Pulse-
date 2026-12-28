@@ -27,13 +27,31 @@
   /* status (never series) */
   --warn: #e0a84a;
   --danger: #e0645a;
-  /* type */
-  --font-sans: "Inter", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Iowan Old Style", "Source Serif 4", Georgia, serif;
+  /* type: Avenir where installed (Apple devices); Montserrat if the visitor has it; otherwise the system UI face.
+     No font files are downloaded or redistributed. Weights: 400 Book, 500 Medium, 800 Heavy. */
+  --font-sans: "Avenir", "Avenir Next", "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-sans);   /* headings use the same family at Heavy weight */
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --fs-10: 10.5px; --fs-11: 11.5px; --fs-12: 12.5px; --fs-13: 13.5px; --fs-15: 15px; --fs-18: 18px; --fs-22: 22px; --fs-28: 28px;
-  /* spacing (4-pt) */
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+  --fw-book: 400; --fw-medium: 500; --fw-heavy: 800;
+  /* type scale (size / line height) */
+  --type-display: 40px; --lh-display: 48px;
+  --type-h1: 32px; --lh-h1: 40px;
+  --type-h2: 24px; --lh-h2: 32px;
+  --type-h3: 20px; --lh-h3: 28px;
+  --type-h4: 16px; --lh-h4: 24px;
+  --type-body-lg: 16px; --lh-body-lg: 24px;
+  --type-body: 14px; --lh-body: 20px;
+  --type-label: 14px; --lh-label: 20px;
+  --type-caption: 12px; --lh-caption: 16px;
+  /* legacy size aliases, remapped onto the scale */
+  --fs-10: var(--type-caption); --fs-11: var(--type-caption); --fs-12: var(--type-caption); --fs-13: var(--type-body);
+  --fs-15: var(--type-body-lg); --fs-18: var(--type-h3); --fs-22: var(--type-h2); --fs-28: var(--type-h1);
+  /* spacing: IBM Carbon scale on the 8px 2x grid */
+  --spacing-01: 2px; --spacing-02: 4px; --spacing-03: 8px; --spacing-04: 12px; --spacing-05: 16px; --spacing-06: 24px;
+  --spacing-07: 32px; --spacing-08: 40px; --spacing-09: 48px; --spacing-10: 64px; --spacing-11: 80px; --spacing-12: 96px; --spacing-13: 160px;
+  --s-1: var(--spacing-02); --s-2: var(--spacing-03); --s-3: var(--spacing-04); --s-4: var(--spacing-05); --s-5: var(--spacing-06); --s-6: var(--spacing-06); --s-8: var(--spacing-07);
+  /* layout grid: 4 / 8 / 16 columns; 32px standard gutter, 16px condensed; 16px mobile margins */
+  --grid-gutter: var(--spacing-07); --grid-gutter-condensed: var(--spacing-05); --margin-mobile: var(--spacing-05); --margin-desktop: var(--spacing-07);
   --radius: 4px;            /* restrained: hairline containers, not pills */
   --rail: 64px;
   --panel-w: 316px;

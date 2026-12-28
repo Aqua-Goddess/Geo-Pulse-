@@ -28,21 +28,27 @@ function Launcher({ total }: { total: number }) {
   return (
     <div className="launcher">
       <header><Logo /><span>GeoPulse</span></header>
-      <h1>Preventative road safety intelligence</h1>
-      <p className="lede">Two products on one verified data layer: {fmt(total)} police-reported injury crashes in Tel&nbsp;Aviv‑Yafo, 2020–2024 (Central Bureau of Statistics).</p>
-      <div className="choices">
+      <h1>Mapping safety. Enabling accountability.</h1>
+      <p className="lede">{backendReady ? "A participatory geospatial intelligence platform connecting citizens, communities and public authorities, built on " : "Road safety evidence built on "}{fmt(total)} police-reported injury crashes in Tel&nbsp;Aviv‑Yafo, 2020–2024 (Central Bureau of Statistics).</p>
+      <div className={backendReady ? "choices three" : "choices"}>
         <a className="choice" href="#/intel/map">
-          <span className="label">For road safety authorities · desktop</span>
+          <span className="label">Intervention · for road safety authorities · desktop</span>
           <strong>GeoPulse Intelligence</strong>
           <span>Explore patterns, investigate locations, compare, annotate, review citizen reports and produce sourced reports.</span>
           <span className="go">Open Intelligence →</span>
         </a>
         <a className="choice" href="#/navigate/map">
-          <span className="label">For the public · mobile first</span>
+          <span className="label">Awareness · for everyday road users · mobile first</span>
           <strong>GeoPulse Navigate</strong>
           <span>See where injury crashes have been recorded before you travel on foot, by bike or by car, preview a route, and report a road hazard.</span>
           <span className="go">Open Navigate →</span>
         </a>
+        {backendReady && <a className="choice" href="#/navigate/civic">
+          <span className="label">Accountability · for communities · mobile first</span>
+          <strong>GeoPulse Civic</strong>
+          <span>Follow reported road issues from verification to resolution, confirm hazards that persist, and confirm or dispute fixes.</span>
+          <span className="go">Open Civic →</span>
+        </a>}
       </div>
       <p className="foot">Independent research prototype by Ranjana Majumdar. Not commissioned or endorsed by SAInnovation, any government body, Google or Waze. {backendReady ? "Historical police records plus hazard reports from GeoPulse users, kept separate. No predictions; reports cover only what users send, not all incidents." : "Historical records only: no predictions, no live data."}</p>
     </div>

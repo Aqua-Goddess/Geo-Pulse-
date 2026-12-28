@@ -14,6 +14,12 @@ export function fitPadding(el: HTMLElement, want: { top: number; left: number; r
   return { top: want.top * sy, bottom: want.bottom * sy, left: want.left * sx, right: want.right * sx };
 }
 
+/** Maps need WebGL; without it (disabled, old device, some VMs) screens show a message instead of failing. */
+export function webglAvailable() {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+}
+export const NO_MAP_MESSAGE = "This browser cannot draw maps because WebGL is unavailable or turned off. Lists, journeys, reports and the review queue still work.";
+
 export function createMap(el: HTMLElement, opts: { padding?: { top: number; left: number; right: number; bottom: number }; onBasemapError?: () => void } = {}) {
   const map = new maplibregl.Map({ container: el, style: BASEMAP, bounds: TA_BOUNDS, fitBoundsOptions: { padding: fitPadding(el, opts.padding ?? { top: 40, left: 40, right: 40, bottom: 40 }) }, attributionControl: { compact: true }, maxZoom: 18, minZoom: 10, dragRotate: false, pitchWithRotate: false });
   map.touchZoomRotate.disableRotation();

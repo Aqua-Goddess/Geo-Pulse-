@@ -4,7 +4,7 @@ import type { Map as MLMap, MapGeoJSONFeature } from "maplibre-gl";
 import { placement, toFeatures } from "../data/aggregate";
 import { IconButton, PanelHead, StateMessage, fmt, SEV_COLOR } from "../ds/components";
 import { Icon } from "../ds/icons";
-import { addCrashLayers, createMap, safeRemove, fitPadding, nearbyStreetNames, setBasemapLabels, setCrashData, setSelected, streetIndex, TA_BOUNDS, visible } from "../map/mapCore";
+import { NO_MAP_MESSAGE, webglAvailable, addCrashLayers, createMap, safeRemove, fitPadding, nearbyStreetNames, setBasemapLabels, setCrashData, setSelected, streetIndex, TA_BOUNDS, visible } from "../map/mapCore";
 import FilterPanel from "./FilterPanel";
 import LocationDrawer from "./LocationDrawer";
 import { describeFilters, useIntel } from "./state";
@@ -24,7 +24,9 @@ export default function SafetyMap() {
   const fc = useMemo(() => toFeatures(filtered), [filtered]);
   const pl = useMemo(() => placement(filtered), [filtered]);
 
+  const [noMap, setNoMap] = useState(false);
   useEffect(() => {
+    if (!webglAvailable()) { setNoMap(true); return; }
     const map = createMap(el.current!, { padding: { top: 70, left: 340, right: 400, bottom: 60 }, onBasemapError: () => setBasemapError(true) });
     mapRef.current = map;
     map.on("load", () => {
@@ -74,6 +76,7 @@ export default function SafetyMap() {
 
   return (
     <div className="workspace">
+      {noMap && <div className="map-fallback" role="status"><StateMessage kind="error" title="Map unavailable">{NO_MAP_MESSAGE}</StateMessage></div>}
       <div id="map" ref={el} role="region" aria-label="Map of recorded injury crashes in Tel Aviv-Yafo" />
       <div className="topbar">
         <div className="title-block"><h1>Safety Map</h1><span>Tel&nbsp;Aviv‑Yafo · recorded injury crashes · {describeFilters(filters, meta.labels)}</span></div>
@@ -105,7 +108,7 @@ export default function SafetyMap() {
         <span><b>{fmt(pl.junction)}</b> at junctions</span><span className="sep" />
         <span title="CBS placed these at a street centre or the city centre, so they are counted but not drawn"><b>{fmt(pl.street + pl.unknown)}</b> approximate, not drawn</span>
       </div>
-      {!ready && !basemapError && <div className="map-loading" role="status">Loading map…</div>}
+      {!ready && !basemapError && !noMap && <div className="map-loading" role="status">Loading map…</div>}
       {basemapError && <div className="panel" style={{ left: "50%", top: 70, transform: "translateX(-50%)", padding: 10, zIndex: 6 }}><StateMessage kind="error" title="Basemap unavailable">Street tiles could not load. Crash data is unaffected and still shown.</StateMessage></div>}
       {tip && <div className="tooltip" style={{ left: tip.x, top: tip.y }}><div className="t">{tip.t}</div><div className="m">{tip.m}</div></div>}
       <div className="attrib">Data: <a href={meta.source.dataset} target="_blank" rel="noreferrer">CBS public-use file</a> (data.gov.il), fetched {meta.source.fetched} · data {meta.dataVersion}</div>
