@@ -15,13 +15,17 @@ export type Progress = { lat: number; lon: number; acc: number; along: number; o
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 const mins = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 
+// Remembers the trip while the user looks at a junction and comes back (this visit only).
+let kept: { a: Place | null; b: Place | null; mode: Mode } = { a: null, b: null, mode: "foot" };
+
 export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine, onOpenPlace, incidents, testMode, onProgress, PlaceSearch }: {
   crashes: Crash[]; me: Place | null; onLocate: () => void; geoMsg: string; routeLine: Route | null;
   setRouteLine: (r: Route | null, a: Place | null, b: Place | null) => void; onOpenPlace: (v: View) => void;
   incidents: PublicIncident[]; testMode: boolean; onProgress: (p: Progress) => void;
   PlaceSearch: (p: { onPick: (p: Place) => void; placeholder?: string; value?: string }) => JSX.Element;
 }) {
-  const [a, setA] = useState<Place | null>(me); const [b, setB] = useState<Place | null>(null); const [mode, setMode] = useState<Mode>("foot");
+  const [a, setA] = useState<Place | null>(kept.a ?? me); const [b, setB] = useState<Place | null>(kept.b); const [mode, setMode] = useState<Mode>(kept.mode);
+  useEffect(() => { kept = { a, b, mode }; }, [a, b, mode]);
   const [state, setState] = useState<"idle" | "busy" | "error">("idle"); const [err, setErr] = useState("");
   const [prog, setProg] = useState<Progress>(null); const [gpsMsg, setGpsMsg] = useState(""); const watch = useRef<number | null>(null);
   useEffect(() => { if (me && !a) setA(me); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps

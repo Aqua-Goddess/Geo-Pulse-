@@ -31,6 +31,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const [ready, setReady] = useState(false);
   const [viewKey, setViewKey] = useState<keyof typeof VIEWS>("all");
   const [view, setView] = useState<View | null>(null);
+  const [fromJourney, setFromJourney] = useState(false);
+  useEffect(() => { if (!view) setFromJourney(false); }, [view]);
   const [routeLine, setRouteLine] = useState<Route | null>(null);
   const [me, setMe] = useState<Place | null>(null);
   const [geoMsg, setGeoMsg] = useState("");
@@ -152,8 +154,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         <div className="handle" aria-hidden />
         {tab === "map" && incident && <IncidentSheet i={incident} onClose={() => setIncident(null)} />}
         {tab === "map" && !view && !incident && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
-        {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} />}
-        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
+        {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}
+        {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} />}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
         {tab === "saved" && <Saved onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
         {tab === "about" && <About meta={meta} total={crashes.length} />}
@@ -182,7 +184,7 @@ function MapHome({ viewKey, setViewKey, rows, geoMsg, onReport }: { viewKey: str
   );
 }
 
-function PlaceSheet({ view, crashes, meta, onClose }: { view: View; crashes: Crash[]; meta: Meta; onClose: () => void }) {
+function PlaceSheet({ view, crashes, meta, onClose, onBack }: { view: View; crashes: Crash[]; meta: Meta; onClose: () => void; onBack?: () => void }) {
   const [saved, setSaved] = useLocal<SavedPlace[]>(KEYS.saved, []);
   const recs = recordsAt(crashes, view.kind, view.key);
   const serious = recs.filter((r) => r.severity !== "3").length;
@@ -192,6 +194,7 @@ function PlaceSheet({ view, crashes, meta, onClose }: { view: View; crashes: Cra
   const isSaved = saved.some((s) => s.key === view.key);
   return (
     <div className="sheet-body">
+      {onBack && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onBack}>← Back to journey</button>}
       <div className="sheet-head"><div><h2>{name}</h2><div className="muted">{view.names.length ? "Street names from OpenStreetMap" : "Street name not available"} · {view.kind === "junction" ? "junction" : "single crash"}</div></div>
         <button className="iconbtn" aria-label="Close" onClick={onClose}><Icon.close size={20} /></button></div>
       <div className="big-stat"><span className="v">{recs.length}</span><span>injury crash{recs.length === 1 ? "" : "es"} recorded here, 2020–2024</span></div>
