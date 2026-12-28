@@ -160,6 +160,13 @@ test("journey preview uses the routing response and counts crashes near the rout
     await expect(page.getByRole("link", { name: "Open directions in Google Maps" })).toHaveAttribute("href", new RegExp(`travelmode=${tm}`));
     expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected); // same historical records for every mode
   }
+  // a junction opened from the route list offers a way back to the same trip
+  await page.locator(".list-row", { hasText: "View →" }).first().click();
+  await page.getByRole("button", { name: "← Back to journey" }).click();
+  await expect(page).toHaveURL(/#\/navigate\/journey/);
+  expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected);
+  await expect(page.getByRole("button", { name: "Driving" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("To: search a destination")).toHaveValue(/Rabin/);
 });
 
 test("navigation reaches every Intelligence screen without errors", async ({ page }) => {
