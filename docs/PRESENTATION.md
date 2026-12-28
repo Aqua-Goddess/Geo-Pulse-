@@ -87,3 +87,36 @@ Google Maps, Apple Maps and Waze already let drivers report crashes and hazards;
 | Resolution and dispute events | Work in both directions; disputes appear in the reviewer's Disputed queue |
 
 Instant updates reach the reporter's own issue (and staff) through Realtime; everyone else sees changes within 10 seconds through the refresh. No status change requires a manual reload.
+
+## Final build: map-based route planning and GeoPulse Command (29 Dec 2026)
+
+Live: https://aqua-goddess.github.io/Geo-Pulse-/connected/ · GeoPulse Command: `#/command` (super administrators only) · Fallback before this build: https://aqua-goddess.github.io/Geo-Pulse-/connected-v2/ (code tag `stable-pre-command`).
+
+### Demonstration guide (about 3 minutes, after the main script)
+
+1. **Journey → Select on map.** Tap the map for A, then B. The route, distance, time and crashes within 50 m appear. Drag B a little: one recalculation when you drop it.
+2. **Customise route.** Tap the map to add a waypoint, or use *Add waypoint mid-route*. Drag it towards a preferred street, or select it and use the arrow buttons (20 m steps). *Undo* steps back; *Done: use this route* ends editing. Say: "This is a preference, not a safer route; the crash count is the same 50 m corridor method."
+3. **Multi-level verification.** In Intelligence, a report verified by reviewer@ shows *Single verification*; reviewer2@ verifies it too: *Double verification*. If another reviewer nullifies it, it shows *Conflicting assessments* and cannot be resolved until reconciled. Each reviewer counts once.
+4. **GeoPulse Command** (sign in as superadmin@). *Overview*: public and demonstration counts side by side. *Review officers*: last recorded sign-in and activity, assigned, pending and completed reviews; manage roles with a reason. *Report registry*: filter, open a report's history, request further review from a named reviewer. *Geography*: group by road, area or month; *Use the map view as the area*. *Verification policy*: raise a category to two or three reviewers. *Audit*: search every logged event.
+
+### What was implemented, simulated or left for later
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Select start and destination on the map, A and B markers | Implemented and tested | Tap to place; drag or arrow-button to move; undo, reset, done |
+| Waypoints (up to 5), drag towards preferred roads | Implemented and tested | Recalculates on drop only, never while dragging; panning never moves points |
+| Walking, cycling and driving with waypoints | Implemented | openrouteservice via the server function; points too far from a usable road get a clear message |
+| Crash and incident counts recalculated per route | Implemented and tested | Same 50 m corridor; no safety ratings |
+| Draggable route line | Not built | Draggable waypoint markers are used instead, as the brief allowed |
+| Multi-level verification by distinct reviewers | Implemented and tested | Single, double, triple; repeats refused; conflicts shown, never decided by majority |
+| Configurable verification policy | Implemented and tested | Per category, 1 to 3, default 1; changes logged |
+| Super admin roles, review requests, governance log | Implemented and tested | Enforced in the database; at least one super admin always kept |
+| Command overview, roster, registry, geography, audit | Implemented and tested | Admin-only database functions; citizens anonymous; no IPs or tokens |
+| Road and area of a report | Implemented | OpenStreetMap reverse lookup, cached; "Unknown" or "Unassigned" where not established |
+| Staff sign-in events in the audit | Partly | Last sign-in comes from Supabase Authentication; individual sign-in events appear only if Supabase's auth audit log is available to the database |
+| Creating staff accounts from Command | Not built | Accounts are created in Supabase Authentication; Command grants and removes roles |
+| Online presence, keystroke or device tracking | Deliberately not built | Only recorded sign-ins and recorded actions are shown, labelled as such |
+
+### Tests (29 Dec 2026, hosted backend)
+
+Database 28/28 (adds distinct-reviewer counting, repeat refusal, conflicts, policy, roles, review requests, admin-only views and anonymity). Browser 20 passed, 1 offline-only skipped, including the map planner (tap, drag with no requests mid-drag, waypoint, keyboard nudge, undo, cycling) and a four-session Command test (citizen, two reviewers, super admin). Logic tests, type check and build pass; no secrets in the code or the published build.
