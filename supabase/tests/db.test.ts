@@ -14,7 +14,7 @@ await db.exec(`
   grant usage on schema public, auth, extensions to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-for (const f of ["0001_reports.sql", "0004_civic.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+for (const f of ["0001_reports.sql", "0004_civic.sql", "0005_civic_refine.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 
 const U = { citizenA: "00000000-0000-0000-0000-00000000000a", citizenB: "00000000-0000-0000-0000-00000000000b", citizenC: "00000000-0000-0000-0000-00000000000c", citizenD: "00000000-0000-0000-0000-00000000000d",
   officer: "00000000-0000-0000-0000-0000000000f1", reviewer: "00000000-0000-0000-0000-0000000000e1", admin: "00000000-0000-0000-0000-0000000000ad" };
@@ -182,7 +182,7 @@ await t("civic: citizens and officers cannot move resolution; reviewer must veri
   });
 });
 await t("civic: only the reporter can confirm or dispute, and only a resolved issue", async () => {
-  await as("citizenB", () => denied(() => q(`select public.citizen_respond($1,false,'not fixed')`, [A.id]), /Only the person who reported/));
+  await as("citizenB", () => denied(() => q(`select public.citizen_respond($1,false,'not fixed')`, [A.id]), /Only the reporter or people who confirmed/));
   await as("citizenA", async () => {
     await denied(() => q(`select public.citizen_respond($1,false,'')`, [A.id]), /Say briefly/);
     await denied(() => q(`select public.citizen_respond($1,false,'call 054 123 4567')`, [A.id]), /registration numbers/);
@@ -227,6 +227,26 @@ await t("civic timeline: staff notes public; a citizen's own words only to them 
   const own = await as("citizenA", () => q(`select * from public.civic_timeline($1)`, [A.id]));
   assert.equal(own.find((e: any) => e.new_status === "disputed").note, "Still broken at the kerb");
   assert.equal((await as("citizenB", () => q(`select * from public.civic_timeline($1)`, [B.id]))).length, 0, "nullified report has no public timeline");
+});
+
+await t("civic refine: a community member who confirmed the hazard can dispute or confirm the fix, once; others cannot", async () => {
+  await as("citizenB", async () => {
+    const r = (await q(`select corroborations, last_corroborated, can_respond from public.civic_issues(true) where id = $1`, [A.id]))[0];
+    assert.equal(r.corroborations, 1); assert.ok(r.last_corroborated, "latest confirmation time shown"); assert.equal(r.can_respond, true);
+    await q(`select public.citizen_respond($1,false,'Pothole has opened again')`, [A.id]);
+  });
+  assert.equal((await q(`select public.resolution_of($1) r`, [A.id]))[0].r, "disputed");
+  assert.equal((await q(`select public.verification_of(id, expires_at) v from public.reports where id = $1`, [A.id]))[0].v, "verified", "corroboration and disputes never change verification");
+  await as("reviewer", () => rv(A.id, "resolution", "resolved", "Second repair, photo on file"));
+  await as("citizenB", async () => {
+    assert.equal((await q(`select confirmed from public.civic_issues(true) where id = $1`, [A.id]))[0].confirmed, false, "earlier confirmation does not carry over a new resolution");
+    await q(`select public.citizen_respond($1,true,null)`, [A.id]);
+    await denied(() => q(`select public.citizen_respond($1,true,null)`, [A.id]), /already confirmed/);
+  });
+  await as("citizenC", async () => {
+    assert.equal((await q(`select can_respond from public.civic_issues(true) where id = $1`, [A.id]))[0].can_respond, false);
+    await denied(() => q(`select public.citizen_respond($1,false,'not fixed')`, [A.id]), /Only the reporter or people who confirmed/);
+  });
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
