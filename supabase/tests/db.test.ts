@@ -14,9 +14,9 @@ await db.exec(`
   grant usage on schema public, auth, extensions to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
-await db.exec(readFileSync(new URL("../migrations/0001_reports.sql", import.meta.url), "utf8"));
+for (const f of ["0001_reports.sql", "0004_civic.sql"]) await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 
-const U = { citizenA: "00000000-0000-0000-0000-00000000000a", citizenB: "00000000-0000-0000-0000-00000000000b", citizenC: "00000000-0000-0000-0000-00000000000c",
+const U = { citizenA: "00000000-0000-0000-0000-00000000000a", citizenB: "00000000-0000-0000-0000-00000000000b", citizenC: "00000000-0000-0000-0000-00000000000c", citizenD: "00000000-0000-0000-0000-00000000000d",
   officer: "00000000-0000-0000-0000-0000000000f1", reviewer: "00000000-0000-0000-0000-0000000000e1", admin: "00000000-0000-0000-0000-0000000000ad" };
 await db.exec(`insert into auth.users values ${Object.values(U).map((u) => `('${u}')`).join(",")};
   insert into public.user_roles values ('${U.officer}','officer'), ('${U.reviewer}','reviewer'), ('${U.admin}','admin');`);
@@ -155,6 +155,78 @@ await t("events are append-only; redaction is admin-only, logged, and touches on
   assert.equal((await q(`select count(*)::int c from public.report_events where kind = 'redaction'`))[0].c, 1);
   await denied(() => q(`update public.report_events set reason = 'rewritten'`), /cannot be changed/);
   await denied(() => q(`delete from public.report_events`), /cannot be changed/);
+});
+
+// ── GeoPulse Civic (0004) ──
+let D: any;
+const rv = (id: string, kind: string, s: string, why: string, dept: string | null = null) =>
+  q(`select * from public.review_report($1,$2,$3,$4,$5)`, [id, kind, s, why, dept]);
+await t("civic: citizens and officers cannot move resolution; reviewer must verify first; assigning needs a department", async () => {
+  await as("citizenA", () => denied(() => rv(A.id, "resolution", "assigned", "doing it", "Demo: Roads maintenance"), /Only authorised reviewers/));
+  await as("officer", () => denied(() => rv(A.id, "resolution", "assigned", "doing it", "Demo: Roads maintenance"), /Only authorised reviewers/));
+  D = await as("citizenD", () => ins("pothole", 32.07, 34.78, "Deep pothole near the crossing"));
+  await as("reviewer", async () => {
+    await denied(() => rv(D.id, "resolution", "assigned", "to roads", "Demo: Roads maintenance"), /Verify the report/);
+    await rv(D.id, "resolution", "acknowledged", "Seen, awaiting verification");
+    await denied(() => rv(B.id, "resolution", "acknowledged", "seen"), /nullified report cannot/);
+    await denied(() => rv(A.id, "resolution", "assigned", "to roads"), /Choose a department/);
+    await denied(() => rv(A.id, "resolution", "assigned", "to roads", "City Hall"), /check constraint/);
+    const before = (await q(`select description from public.reports where id = $1`, [A.id]))[0].description;
+    const ev = (await rv(A.id, "resolution", "assigned", "Assigned for repair", "Demo: Roads maintenance"))[0];
+    assert.equal(ev.prev_status, "open"); assert.equal(ev.department, "Demo: Roads maintenance");
+    await rv(A.id, "resolution", "in_progress", "Crew scheduled");
+    await rv(A.id, "resolution", "resolved", "Evidence: patched, photo on file");
+    const st = (await q(`select resolution, department, description from public.report_state where id = $1`, [A.id]))[0];
+    assert.equal(st.resolution, "resolved"); assert.equal(st.department, "Demo: Roads maintenance");
+    assert.equal(st.description, before, "original unchanged");
+  });
+});
+await t("civic: only the reporter can confirm or dispute, and only a resolved issue", async () => {
+  await as("citizenB", () => denied(() => q(`select public.citizen_respond($1,false,'not fixed')`, [A.id]), /Only the person who reported/));
+  await as("citizenA", async () => {
+    await denied(() => q(`select public.citizen_respond($1,false,'')`, [A.id]), /Say briefly/);
+    await denied(() => q(`select public.citizen_respond($1,false,'call 054 123 4567')`, [A.id]), /registration numbers/);
+    await q(`select public.citizen_respond($1,false,'Still broken at the kerb')`, [A.id]);
+    assert.equal((await q(`select public.resolution_of($1) r`, [A.id]))[0].r, "disputed");
+    await denied(() => q(`select public.citizen_respond($1,true,null)`, [A.id]), /Only a resolved issue/);
+  });
+  await as("reviewer", () => rv(A.id, "resolution", "resolved", "Re-inspected after dispute, kerb repaired"));
+  await as("citizenA", () => q(`select public.citizen_respond($1,true,null)`, [A.id]));
+  const st = await as("citizenA", () => q(`select confirmed, resolution from public.civic_issues(true) where id = $1`, [A.id]));
+  assert.equal(st[0].confirmed, true); assert.equal(st[0].resolution, "resolved");
+});
+await t("civic: corroboration once per person, never on your own report", async () => {
+  await as("citizenA", () => denied(() => q(`insert into public.corroborations (report_id) values ($1)`, [A.id]), /own report/));
+  await as("citizenB", async () => {
+    await q(`insert into public.corroborations (report_id, user_id) values ($1, $2)`, [A.id, U.citizenC]); // user_id forced server-side
+    await denied(() => q(`insert into public.corroborations (report_id) values ($1)`, [A.id]), /duplicate key/);
+    const r = (await q(`select corroborations, corroborated_by_me from public.civic_issues(true) where id = $1`, [A.id]))[0];
+    assert.equal(r.corroborations, 1); assert.equal(r.corroborated_by_me, true);
+  });
+  await as("anon", () => denied(() => q(`insert into public.corroborations (report_id) values ($1)`, [A.id]), /permission denied/));
+});
+await t("civic list: unreviewed reports stay listed after expiry; nullified hidden; test hidden by default", async () => {
+  await as("anon", async () => {
+    await q(`select * from public.civic_issues(true)`); // signed-out visitors can read the public view
+  });
+  await q(`select public.expire_reports(now() + interval '25 hours')`);
+  const rows = await as("citizenB", () => q(`select id, verification, resolution from public.civic_issues(true)`));
+  const d = rows.find((r: any) => r.id === D.id);
+  assert.ok(d, "expired, unverified report still listed"); assert.equal(d.verification, "expired_unverified"); assert.equal(d.resolution, "acknowledged");
+  assert.ok(!rows.some((r: any) => r.id === B.id), "nullified report not listed");
+  const pub = await as("citizenB", () => q(`select is_test from public.civic_issues(false)`));
+  assert.ok(pub.every((r: any) => r.is_test === false), "test reports hidden by default");
+});
+await t("civic timeline: staff notes public; a citizen's own words only to them and staff", async () => {
+  const other = await as("citizenB", () => q(`select * from public.civic_timeline($1)`, [A.id]));
+  assert.equal(other[0].kind, "submitted");
+  const dispute = other.find((e: any) => e.new_status === "disputed");
+  assert.equal(dispute.actor_role, "citizen"); assert.equal(dispute.note, null);
+  assert.ok(other.some((e: any) => e.department === "Demo: Roads maintenance" && e.note === "Assigned for repair"));
+  assert.ok(!other.some((e: any) => e.kind === "redaction"));
+  const own = await as("citizenA", () => q(`select * from public.civic_timeline($1)`, [A.id]));
+  assert.equal(own.find((e: any) => e.new_status === "disputed").note, "Still broken at the kerb");
+  assert.equal((await as("citizenB", () => q(`select * from public.civic_timeline($1)`, [B.id]))).length, 0, "nullified report has no public timeline");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
