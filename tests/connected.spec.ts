@@ -153,3 +153,77 @@ test("civic: report → verify → assign → resolve → dispute → re-resolve
   await expect(d.locator(".original")).toContainText(tag);
   await phone.close(); await neighbour.close(); await desk.close();
 });
+
+const signIn = async (pg: import("@playwright/test").Page, email: string, pw: string, hash = "/#/intel/community") => {
+  await pg.goto(hash); await pg.getByLabel("Email").fill(email); await pg.getByLabel("Password").fill(pw); await pg.getByRole("button", { name: "Sign in" }).click();
+};
+test("command: independent reviewers, double verification, conflict, and super-admin oversight", async ({ browser }) => {
+  test.skip(!process.env.E2E_REVIEWER2_PASSWORD || !process.env.E2E_ADMIN_PASSWORD, "needs reviewer2 and super admin sign-ins in .env.local");
+  test.setTimeout(240_000);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await phone.addInitScript(() => localStorage.setItem("geopulse:v1:navigate-layers", JSON.stringify({ sev: { 1: true, 2: true, 3: true }, density: true, incidents: true, test: true })));
+  const p = await phone.newPage();
+  await p.goto("/#/navigate/report");
+  await p.getByText("I am stopped somewhere safe").click(); await p.getByRole("button", { name: "Continue" }).click();
+  await p.getByRole("button", { name: "Damaged traffic signals" }).click(); await p.getByRole("button", { name: "Continue" }).click();
+  await p.waitForFunction(() => (window as any).__gpMap?.isStyleLoaded());
+  await p.getByRole("button", { name: "Use the point under the cross" }).click();
+  await p.getByRole("button", { name: "Review" }).click();
+  await expect(p.getByText("Reports you send now are marked TEST")).toBeVisible();
+  await p.getByRole("button", { name: "Submit report" }).click();
+  await expect(p.getByText("Report received")).toBeVisible({ timeout: 20_000 });
+  const ref = (await p.locator("p b").first().textContent())!.trim();
+
+  const verify = async (email: string, pw: string, decision: "Verify" | "Nullify", reason: string) => {
+    const ctx = await browser.newContext(); const d = await ctx.newPage();
+    await signIn(d, email, pw);
+    await d.getByRole("tab", { name: /^All/ }).click();
+    await d.locator(`[data-report^="${ref}"]`).click({ timeout: 30_000 });
+    await d.getByLabel("Reason for decision").fill(reason);
+    await d.getByRole("button", { name: decision, exact: true }).click();
+    return { ctx, d };
+  };
+  const r1 = await verify(process.env.E2E_REVIEWER_EMAIL!, process.env.E2E_REVIEWER_PASSWORD!, "Verify", "Seen on camera");
+  await expect(r1.d.getByText(/Single verification · 1 of 1/)).toBeVisible({ timeout: 15_000 });
+  await r1.d.getByLabel("Reason for decision").fill("again");
+  await expect(r1.d.getByRole("button", { name: "Verify", exact: true })).toBeDisabled(); // one reviewer cannot count twice
+  const r2 = await verify(process.env.E2E_REVIEWER2_EMAIL!, process.env.E2E_REVIEWER2_PASSWORD!, "Verify", "Confirmed on site");
+  await expect(r2.d.getByText(/Double verification · 2 of 1/)).toBeVisible({ timeout: 15_000 });
+  const ad = await verify(process.env.E2E_ADMIN_EMAIL!, process.env.E2E_ADMIN_PASSWORD!, "Nullify", "Signal worked when tested");
+  await expect(ad.d.getByText(/Conflicting assessments · 2 of 1/)).toBeVisible({ timeout: 15_000 });
+  await expect(ad.d.locator(".resolution-box").getByRole("button", { name: "Resolved", exact: true })).toBeDisabled(); // a conflicting report cannot be resolved
+
+  // GeoPulse Command, as the super admin
+  await ad.d.goto("/#/command");
+  await expect(ad.d.getByRole("heading", { name: "GeoPulse Command" })).toBeVisible();
+  await expect(ad.d.getByText("Conflicting assessments").first()).toBeVisible();
+  await ad.d.getByRole("tab", { name: "Report registry" }).click();
+  await ad.d.getByLabel("Data set").selectOption("demo");
+  const row = ad.d.locator(`tr[data-ref="${ref}"]`);
+  await expect(row).toContainText("Conflicting assessments"); await expect(row).toContainText("Citizen (anonymous)");
+  await expect(row.locator("td").nth(8)).toHaveText("3"); // three distinct reviewers
+  await row.click();
+  await ad.d.getByLabel("Reviewer to ask").selectOption(process.env.E2E_REVIEWER2_EMAIL!);
+  await ad.d.getByLabel("Reason for the request").fill("Please reassess after the conflicting test");
+  await ad.d.getByRole("button", { name: "Request review" }).click();
+  await expect(ad.d.getByText("Further review requested and logged.")).toBeVisible();
+  await ad.d.getByRole("tab", { name: "Review officers" }).click();
+  await expect(ad.d.locator(`tr[data-staff="${process.env.E2E_REVIEWER2_EMAIL}"]`)).toBeVisible();
+  await ad.d.getByRole("tab", { name: "Audit" }).click();
+  await ad.d.getByLabel("Search the audit").fill(ref);
+  await expect(ad.d.getByText("Please reassess after the conflicting test")).toBeVisible({ timeout: 15_000 });
+  await expect(ad.d.locator("table").getByText("Citizen (anonymous)").first()).toBeVisible();
+
+  // a reviewer is refused Command; the citizen's public page never shows the internal request
+  await r1.d.goto("/#/command");
+  await expect(r1.d.getByText("Restricted to super administrators")).toBeVisible();
+  await p.goto("/#/navigate/civic"); await p.locator(`[data-issue^="${ref}"]`).click({ timeout: 30_000 });
+  await expect(p.getByText("Conflicting assessments").first()).toBeVisible();
+  await expect(p.getByText("Please reassess")).toHaveCount(0);
+  // nobody can edit the original report directly, even the super admin
+  const token = await ad.d.evaluate(() => JSON.parse(localStorage.getItem("geopulse-staff-auth")!).access_token as string);
+  const res = await ad.d.request.patch(`${process.env.VITE_SUPABASE_URL}/rest/v1/reports?id=eq.00000000-0000-0000-0000-000000000000`, {
+    headers: { apikey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, data: { description: "edited" } });
+  expect(res.status()).toBeGreaterThanOrEqual(400);
+  for (const c of [phone, r1.ctx, r2.ctx, ad.ctx]) await c.close();
+});

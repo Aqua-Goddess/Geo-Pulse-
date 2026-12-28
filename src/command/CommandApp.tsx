@@ -175,7 +175,7 @@ function Registry({ reps, place, staff, onChange }: { reps: Rep[]; place: (r: Re
     && (!q || r.id.startsWith(q) || (r.description ?? "").toLowerCase().includes(q.toLowerCase()) || (place(r)?.road ?? "").toLowerCase().includes(q.toLowerCase())));
   const cur = reps.find((r) => r.id === sel) ?? null;
   return (
-    <section aria-label="Civilian report registry" className="cmd-split">
+    <section aria-label="Civilian report registry" className={cur ? "cmd-split" : ""}>
       <div>
         <div className="toolbar">
           <input className="select" placeholder="Search reference, road or text" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the registry" />
@@ -184,7 +184,7 @@ function Registry({ reps, place, staff, onChange }: { reps: Rep[]; place: (r: Re
           <select className="select" value={ver} onChange={(e) => setVer(e.target.value)} aria-label="Verification"><option value="">Any verification</option>{Object.entries(VERIFICATION_NAME).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
           <select className="select" value={res} onChange={(e) => setRes(e.target.value)} aria-label="Resolution"><option value="">Any resolution</option>{Object.entries(RESOLUTION_NAME).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         </div>
-        <p className="muted small">{shown.length} reports. Road and area from OpenStreetMap reverse lookup; "Unknown" where it could not be established. Reporters are anonymous; no identifiers are shown.</p>
+        <p className="muted small">{shown.length} reports. Select a row for its history and to request further review. Road and area from OpenStreetMap reverse lookup; "Unknown" where it could not be established. Reporters are anonymous; no identifiers are shown.</p>
         <div className="table-scroll"><table className="dt cmd-table"><thead><tr><th>Ref</th><th>Category</th><th>Location</th><th>Road</th><th>Area</th><th>Submitted</th><th>Reporter</th><th>Verification</th><th className="num">Reviewers</th><th>Resolution</th><th>Assigned</th><th>Last update</th></tr></thead>
           <tbody>{shown.map((r) => { const g = place(r); return <tr key={r.id} className={sel === r.id ? "sel" : ""} onClick={() => setSel(r.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSel(r.id)} data-ref={r.id.slice(0, 8)}>
             <td className="id">{r.id.slice(0, 8)}{r.is_test ? " · TEST" : ""}</td><td>{CATEGORY_NAME[r.category]}</td><td className="num">{r.lat.toFixed(4)}, {r.lon.toFixed(4)}</td>
@@ -192,19 +192,19 @@ function Registry({ reps, place, staff, onChange }: { reps: Rep[]; place: (r: Re
             <td><VerificationPill v={r.verification} /><div className="muted">{r.verification === "conflicting" ? "Reviewers disagree" : `${LEVEL_NAME(r.verification_level)} · needs ${r.required_reviews}`}</div></td>
             <td className="num">{r.reviewer_count}</td><td><ResolutionPill r={r.resolution} /></td><td>{r.department ?? r.assignee_email ?? "Unassigned"}</td><td>{when(r.last_update)}</td></tr>; })}</tbody></table></div>
       </div>
-      {cur ? <ReportPanel key={cur.id} r={cur} staff={staff} onChange={onChange} /> : <div className="card"><p className="muted">Select a report to see its history and request further review.</p></div>}
+      {cur && <ReportPanel key={cur.id} r={cur} staff={staff} onChange={onChange} onClose={() => setSel(null)} />}
     </section>
   );
 }
 
-function ReportPanel({ r, staff, onChange }: { r: Rep; staff: Staff[]; onChange: () => void }) {
+function ReportPanel({ r, staff, onChange, onClose }: { r: Rep; staff: Staff[]; onChange: () => void; onClose: () => void }) {
   const [ev, setEv] = useState<ReportEvent[] | null>(null); const [who, setWho] = useState(""); const [why, setWhy] = useState(""); const [msg, setMsg] = useState("");
   useEffect(() => { sb!.from("report_events").select("*").eq("report_id", r.id).order("id").then(({ data }) => setEv((data ?? []) as ReportEvent[])); }, [r.id, r.last_update]);
   const reviewers = staff.filter((x) => x.role === "reviewer" || x.role === "admin");
   const ask = async () => { setMsg(""); const { error } = await sb!.rpc("request_review", { p_report: r.id, p_reviewer_email: who || null, p_reason: why }); setMsg(error ? error.message : "Further review requested and logged."); if (!error) { setWhy(""); onChange(); } };
   return (
     <div className="card" aria-label="Report history">
-      <h3 className="section-title">{CATEGORY_NAME[r.category]}{r.is_test ? " · TEST" : ""} · {r.id.slice(0, 8)}</h3>
+      <div className="sheet-head"><h3 className="section-title">{CATEGORY_NAME[r.category]}{r.is_test ? " · TEST" : ""} · {r.id.slice(0, 8)}</h3><button className="btn ghost" onClick={onClose}>Close</button></div>
       <div className="label">Original report · read-only</div>
       <p>{r.description ?? <span className="muted">No description, or redacted.</span>}</p>
       <p className="muted small">Submitted {when(r.submitted_at)} by {r.reporter_type.toLowerCase()}. Original reports and past events cannot be edited by anyone in the app, including the super administrator.</p>
@@ -240,7 +240,7 @@ function Geography({ reps, place, crashes }: { reps: Rep[]; place: (r: Rep) => G
     if (m.getSource("reps")) set(); else m.once("gp-ready", set);
   }, [base]);
   const inBox = (r: Rep) => !box || (r.lon >= box[0][0] && r.lon <= box[1][0] && r.lat >= box[0][1] && r.lat <= box[1][1]);
-  const keyOf = (r: Rep, by: string) => (by === "Road" ? place(r)?.road ?? "Unknown" : by === "Area" ? place(r)?.area ?? "Unassigned" : r.submitted_at.slice(0, 7));
+  const keyOf = (r: Rep, by: string) => (by === "Month" ? r.submitted_at.slice(0, 7) : !place(r) ? "Looking up…" : by === "Road" ? place(r)!.road ?? "Unknown" : place(r)!.area ?? "Unassigned");
   const groups = (by: string) => { const g = new Map<string, Rep[]>(); base.filter(inBox).forEach((r) => { const k = keyOf(r, by); g.set(k, [...(g.get(k) ?? []), r]); }); return [...g.entries()].sort((a, b) => b[1].length - a[1].length); };
   const sel = base.filter(inBox).filter((r) => !group || keyOf(r, group.by) === group.v);
   return (
@@ -259,7 +259,7 @@ function Geography({ reps, place, crashes }: { reps: Rep[]; place: (r: Rep) => G
       </div>
       <div className="label">{sel.length} reports in this selection{box ? " · map area" : ""}{group ? ` · ${group.by}: ${group.v}` : ""}</div>
       <table className="dt cmd-table"><thead><tr><th>Ref</th><th>Category</th><th>Road</th><th>Verification</th><th>Resolution</th><th>Outstanding action</th></tr></thead>
-        <tbody>{sel.map((r) => <tr key={r.id}><td className="id">{r.id.slice(0, 8)}</td><td>{CATEGORY_NAME[r.category]}</td><td>{place(r)?.road ?? "Unknown"}</td><td><VerificationPill v={r.verification} /></td><td><ResolutionPill r={r.resolution} /></td>
+        <tbody>{sel.map((r) => <tr key={r.id}><td className="id">{r.id.slice(0, 8)}</td><td>{CATEGORY_NAME[r.category]}</td><td>{!place(r) ? "Looking up…" : place(r)!.road ?? "Unknown"}</td><td><VerificationPill v={r.verification} /></td><td><ResolutionPill r={r.resolution} /></td>
           <td className="muted">{r.verification === "plausible" || r.verification === "expired_unverified" ? "Awaiting verification" : r.verification === "conflicting" ? "Reconcile conflicting assessments" : r.resolution === "resolved" ? "None" : r.resolution === "disputed" ? "Review the dispute" : r.verification === "verified" ? "Corrective action" : "None"}</td></tr>)}</tbody></table>
       <p className="muted small">Community reports only. The {fmt(crashes.length)} historical CBS crash records are kept separate and are not counted here.</p>
     </section>

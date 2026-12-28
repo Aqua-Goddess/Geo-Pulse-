@@ -37,9 +37,9 @@ test("record the 10-step demonstration journey", async ({ browser }) => {
 
   // 1. Journey
   await say("1 · A cyclist plans a ride. The route comes from openrouteservice through a server function, so the key stays private.");
-  await p.getByLabel("From: search a place").fill("Habima Square"); await p.getByRole("button", { name: "Search" }).first().click();
+  await p.getByLabel("From: search a place").fill("Habima Square"); await p.getByRole("button", { name: "Search", exact: true }).first().click();
   await p.getByRole("option").first().click(); await pause(600);
-  await p.getByLabel("To: search a destination").fill("Rabin Square"); await p.getByRole("button", { name: "Search" }).nth(1).click();
+  await p.getByLabel("To: search a destination").fill("Rabin Square"); await p.getByRole("button", { name: "Search", exact: true }).nth(1).click();
   await p.getByRole("option").first().click(); await pause(600);
   await p.getByRole("button", { name: "Cycling" }).click(); await pause(500);
   await p.getByRole("button", { name: "Plan route" }).click();
