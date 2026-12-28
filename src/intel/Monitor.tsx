@@ -148,7 +148,8 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
 
       {reviewer && <div className="review">
         <div className="label">Review decision</div>
-        <textarea className="select" placeholder="Reason (required, recorded with your name and the time)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Reason for decision" />
+        <label className="field-label" htmlFor="reason-box">Reason for Verify, Nullify or incident status</label>
+        <textarea id="reason-box" className="select" placeholder="Reason (required, recorded with your name and the time)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} aria-label="Reason for decision" />
         <div className="btnrow">
           <button className="btn" disabled={busy || reason.trim().length < 3 || r.verification === "verified"} onClick={() => review("verification", "verified")}>Verify</button>
           <button className="btn ghost" disabled={busy || reason.trim().length < 3 || r.verification === "nullified"} onClick={() => review("verification", "nullified")}>Nullify</button>
@@ -162,9 +163,12 @@ function Detail({ r, role, events, notes, crashes, onChange }: { r: ReportRow; r
         {res === "disputed" && <StateMessage kind="notice" title="Resolution disputed by the reporter">{dispute ? `“${dispute.reason}”` : ""} Re-inspect, then mark In progress or Resolved again with new evidence.</StateMessage>}
         {r.verification !== "verified" && <p className="muted">Verify the report before assigning or resolving it. It can be acknowledged now.</p>}
         <select className="select" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Demonstration department">{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select>
-        <textarea className="select" placeholder="Action note (required; for Resolved, describe the evidence)" value={action} onChange={(e) => setAction(e.target.value)} maxLength={500} aria-label="Action note" />
+        <label className="field-label" htmlFor="action-box">Action note for Acknowledged, Assign, In progress or Resolved</label>
+        <textarea id="action-box" className="select" placeholder="Action note (required; for Resolved, describe the evidence)" value={action} onChange={(e) => setAction(e.target.value)} maxLength={500} aria-label="Action note" />
         <div className="btnrow">{(["acknowledged", "assigned", "in_progress", "resolved"] as const).map((s) =>
           <button key={s} className={s === "resolved" ? "btn" : "btn ghost"} disabled={busy || action.trim().length < 3 || (res === s && s !== "resolved") || res === s || (s !== "acknowledged" && r.verification !== "verified") || r.verification === "nullified"} onClick={() => resolve(s)}>{s === "assigned" ? "Assign" : RESOLUTION_NAME[s]}</button>)}</div>
+        {action.trim().length < 3 ? <p className="muted" role="status">Write an action note above (at least 3 characters) to enable these buttons.</p>
+          : r.verification !== "verified" ? <p className="muted" role="status">Assign, In progress and Resolved need a verified report.</p> : null}
       </div>}
       {!reviewer && <p className="muted">Officers can monitor and add notes. Verification decisions are made by authorised reviewers.</p>}
       <div className="label">Investigator notes</div>
