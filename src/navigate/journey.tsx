@@ -8,7 +8,7 @@ import { googleMapsUrl, route as getRoute, type Mode, type Place, type Route } f
 import { CATEGORY_NAME, supabase, type PublicIncident } from "../services/backend";
 import { StatusPill } from "./live";
 import type { Map as MLMap } from "maplibre-gl";
-import { MAX_VIA, midRoute, nudge, useMapPlanner, type PlanMode, type Points, type Pt } from "./mapPlanner";
+import { useMapPlanner, type PlanMode, type Points, type Pt } from "./mapPlanner";
 
 export const CORRIDOR_M = 50;
 const OFF_ROUTE_M = 60;
@@ -18,7 +18,7 @@ const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.r
 const mins = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 
 // Remembers the trip while the user looks at a junction and comes back (this visit only).
-let kept: { a: Place | null; b: Place | null; mode: Mode; plan: PlanMode; via: Pt[] } = { a: null, b: null, mode: "foot", plan: "search", via: [] };
+let kept: { a: Place | null; b: Place | null; mode: Mode } = { a: null, b: null, mode: "foot" };
 
 export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine, onOpenPlace, incidents, testMode, onProgress, PlaceSearch, map }: {
   crashes: Crash[]; me: Place | null; onLocate: () => void; geoMsg: string; routeLine: Route | null;
@@ -27,9 +27,9 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   PlaceSearch: (p: { onPick: (p: Place) => void; placeholder?: string; value?: string }) => JSX.Element; map?: MLMap | null;
 }) {
   const [a, setA] = useState<Place | null>(kept.a ?? me); const [b, setB] = useState<Place | null>(kept.b); const [mode, setMode] = useState<Mode>(kept.mode);
-  const [planMode, setPlanMode] = useState<PlanMode>(kept.plan); const [via, setVia] = useState<Pt[]>(kept.via);
-  const [history, setHistory] = useState<Points[]>([]); const [sel, setSel] = useState(0);
-  useEffect(() => { kept = { a, b, mode, plan: planMode, via }; }, [a, b, mode, planMode, via]);
+  const planMode: PlanMode = "pick"; const [via, setVia] = useState<Pt[]>([]); // one planner: type a place or tap the map; drag A/B to adjust
+  const [history, setHistory] = useState<Points[]>([]);
+  useEffect(() => { kept = { a, b, mode }; }, [a, b, mode]);
   const [state, setState] = useState<"idle" | "busy" | "error">("idle"); const [err, setErr] = useState("");
   const [prog, setProg] = useState<Progress>(null); const [gpsMsg, setGpsMsg] = useState(""); const watch = useRef<number | null>(null);
   useEffect(() => { if (me && !a) { setA(me); if (b) plan(mode, { a: me, b, via: [] }); } }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,19 +59,8 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
     if (next.a && next.b) plan(mode, next); else setRouteLine(null, next.a, next.b);
   };
   const undo = () => { const prev = history.at(-1); if (!prev) return; setHistory((h) => h.slice(0, -1)); setA(prev.a); setB(prev.b); setVia(prev.via); if (prev.a && prev.b) plan(mode, prev); else setRouteLine(null, prev.a, prev.b); };
-  const reset = () => { setHistory((h) => [...h, { a, b, via }]); setA(null); setB(null); setVia([]); setSel(0); setRouteLine(null, null, null); };
+  const reset = () => { setHistory((h) => [...h, { a, b, via }]); setA(null); setB(null); setVia([]); setRouteLine(null, null, null); };
   useMapPlanner({ map: map ?? null, mode: prog ? "search" : planMode, pts: { a, b, via }, route: routeLine, onChange: commit });
-  const pointList: { label: string; p: Pt | null; key: "a" | "b" | number }[] = [
-    { label: "A · start", p: a ? [a.lon, a.lat] : null, key: "a" },
-    ...(planMode === "custom" ? via.map((v, i) => ({ label: `Waypoint ${i + 1}`, p: v, key: i })) : []),
-    { label: "B · destination", p: b ? [b.lon, b.lat] : null, key: "b" },
-  ];
-  const move = (dir: "n" | "s" | "e" | "w") => {
-    const t = pointList[sel]; if (!t?.p) return;
-    const q = nudge(t.p, dir); const pl = { name: "Point on map", lon: +q[0].toFixed(6), lat: +q[1].toFixed(6) };
-    commit(t.key === "a" ? { a: pl, b, via } : t.key === "b" ? { a, b: pl, via } : { a, b, via: via.map((v, i) => (i === t.key ? [pl.lon, pl.lat] as Pt : v)) });
-  };
-  const removeSel = () => { const t = pointList[sel]; if (typeof t?.key === "number") { commit({ a, b, via: via.filter((_, i) => i !== t.key) }); setSel(0); } };
   const start = () => {
     if (!routeLine || !navigator.geolocation) return setGpsMsg("Location is not available in this browser.");
     setGpsMsg("Waiting for your permission…");
@@ -88,17 +77,7 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   const nextStep = routeLine?.steps?.find((s) => (locateOnLine(routeLine.line[s.wayPoints[0]][1], routeLine.line[s.wayPoints[0]][0], routeLine.line).along) > along + 5);
   const ahead = near.filter((x) => x.along > along), aheadInc = nearInc.filter((i) => i.along_m > along);
 
-  // While picking A/B the panel shrinks to one bar so the map stays tappable.
-  if (!prog && planMode === "pick" && (!a || !b)) return (
-    <div className="sheet-body pick-bar">
-      <span className={`gp-pt ${a ? "b" : "a"}`} aria-hidden>{a ? "B" : "A"}</span>
-      <p className="instr" role="status">{!a ? "Tap the map to set your start" : "Now tap your destination"}</p>
-      {a && <button className="btn ghost" onClick={undo} disabled={!history.length}>Undo</button>}
-      <button className="btn ghost" onClick={() => setPlanMode("search")}>Cancel</button>
-    </div>
-  );
-
-  if (!prog && routeLine && state !== "error" && !details && planMode !== "custom") return (
+  if (!prog && routeLine && state !== "error" && !details) return (
     <div className="sheet-body route-strip" aria-label="Route summary">
       <div className="rs-main">
         <div className="route-head"><b>{km(routeLine.metres)}</b> · <b>{mins(routeLine.seconds)}</b><span className="muted"> by {{ foot: "walking", bike: "cycling", car: "driving" }[routeLine.profile]}</span></div>
@@ -114,44 +93,18 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
 
   return (
     <div className="sheet-body">
-      {!prog && routeLine && state !== "error" && planMode !== "custom" && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={() => setDetails(false)} title="Shrink this panel to a summary so you can see the map">↓ Show map with summary</button>}
-      {!prog && <div className="seg plan-modes" role="group" aria-label="How to set the route">
-        {([["search", "Search locations"], ["pick", "Select on map"], ["custom", "Customise route"]] as const).map(([k, n]) =>
-          <button key={k} aria-pressed={planMode === k} disabled={k === "custom" && !routeLine && planMode !== "custom"} onClick={() => { setPlanMode(k); setSel(0); if (k !== "custom" && via.length) { setVia([]); if (a && b) plan(mode, { a, b, via: [] }); } }}>{n}</button>)}
-      </div>}
-      {!prog && planMode !== "search" && <div className="planner" aria-label="Map route editor">
-        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
-        <p className="instr" role="status">{planMode === "pick"
-          ? (!a ? "Tap the map to set your start (A)." : !b ? "Now tap the map to set your destination (B)." : "Drag A or B to reposition them, or use the buttons below. The route updates when you drop a point.")
-          : (via.length >= MAX_VIA ? `Up to ${MAX_VIA} waypoints. Drag them towards the roads you prefer.` : "Tap the map to add a waypoint, then drag it towards a road you prefer. Panning the map never changes the route.")}</p>
-        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ display: "block", marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
-        <div className="pt-list" role="radiogroup" aria-label="Point to move">{pointList.map((t, i) =>
-          <label key={String(t.key)} className="pt-row"><input type="radio" name="pt" checked={sel === i} onChange={() => setSel(i)} disabled={!t.p} />
-            <span>{t.label}</span><span className="muted">{t.p ? `${t.p[1].toFixed(5)}, ${t.p[0].toFixed(5)}` : "not set"}</span></label>)}</div>
-        <div className="nudge" aria-label="Move the selected point 20 m">
-          <button className="btn" aria-label="Move north" onClick={() => move("n")} disabled={!pointList[sel]?.p || state === "busy"}>↑</button>
-          <button className="btn" aria-label="Move west" onClick={() => move("w")} disabled={!pointList[sel]?.p || state === "busy"}>←</button>
-          <button className="btn" aria-label="Move east" onClick={() => move("e")} disabled={!pointList[sel]?.p || state === "busy"}>→</button>
-          <button className="btn" aria-label="Move south" onClick={() => move("s")} disabled={!pointList[sel]?.p || state === "busy"}>↓</button>
-          {planMode === "custom" && <button className="btn ghost" onClick={() => routeLine && via.length < MAX_VIA && commit({ a, b, via: [...via, midRoute(routeLine.line).map((x) => +x.toFixed(6)) as Pt] })} disabled={!routeLine || via.length >= MAX_VIA || state === "busy"}>Add waypoint mid-route</button>}
-          {typeof pointList[sel]?.key === "number" && <button className="btn ghost" onClick={removeSel}>Remove waypoint</button>}
-        </div>
-        <div className="btnrow">
-          <button className="btn ghost" onClick={undo} disabled={!history.length || state === "busy"}>Undo</button>
-          <button className="btn ghost" onClick={reset} disabled={(!a && !b) || state === "busy"}>Reset</button>
-          <button className="btn primary" onClick={() => setPlanMode("search")} disabled={!routeLine || state === "busy"}>Done: use this route</button>
-        </div>
-        {state === "busy" && <p className="muted" role="status">Recalculating the route…</p>}
-      </div>}
-      {!prog && planMode === "search" && <div style={{ display: "grid", gap: 8 }}>
+      {!prog && routeLine && state !== "error" && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={() => setDetails(false)} title="Shrink this panel to a summary so you can see the map">↓ Show map with summary</button>}
+      {!prog && <div className="plan-box">
+        <p className="instr" role="status">{!a ? "Search for your start, or tap the map to set A." : !b ? "Search for a destination, or tap the map to set B." : "Drag A or B on the map to adjust the route."}</p>
         <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={(p) => { setA(p); if (b) plan(mode, { a: p, b, via: [] }); }} />
         <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onLocate}><Icon.locate size={16} /> Use my location (asks permission)</button>
         {geoMsg && <p className="muted" role="status">{geoMsg}</p>}
         <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={(p) => { setB(p); if (a) plan(mode, { a, b: p, via: [] }); }} />
         <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
         {state === "busy" && <p className="muted" role="status">Finding a route…</p>}
+        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ display: "block", marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
+        {(a || b) && <div className="btnrow"><button className="btn ghost" onClick={undo} disabled={!history.length || state === "busy"}>Undo</button><button className="btn ghost" onClick={reset} disabled={state === "busy"}>Clear points</button></div>}
       </div>}
-      {state === "error" && planMode === "search" && <StateMessage kind="error" title="Route unavailable">{err}. You can still open directions in Google Maps.</StateMessage>}
 
       {routeLine && state !== "error" && <>
         {prog ? (

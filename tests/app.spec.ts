@@ -281,7 +281,7 @@ test("Google Maps view is optional and the GeoPulse map is preserved", async ({ 
   await expect(page.locator('.nav-map[aria-label="Map of recorded injury crashes"]')).toBeVisible();
 });
 
-test("journey: select points on the map, drag, add waypoints, nudge by keyboard, undo; recalculates each time", async ({ page }) => {
+test("journey: tap the map to set A and B, drag to adjust, undo; recalculates each time", async ({ page }) => {
   const calls: any[] = [];
   const line = (from: number[], to: number[], via: number[][] = []) => [from, ...via, to];
   await page.route("**/functions/v1/route", async (r) => { const b = r.request().postDataJSON(); calls.push(b); await r.fulfill({ json: { line: line(b.from, b.to, b.via ?? []), metres: 1000 + 100 * (b.via?.length ?? 0), seconds: 300, steps: [], provider: "test" } }); });
@@ -289,11 +289,10 @@ test("journey: select points on the map, drag, add waypoints, nudge by keyboard,
     return r.fulfill({ json: { code: "Ok", routes: [{ distance: 1000 + 100 * (pts.length - 2), duration: 300, geometry: { type: "LineString", coordinates: pts } }] } }); });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
-  await page.getByRole("button", { name: "Select on map" }).click();
-  await expect(page.getByText("Tap the map to set your start")).toBeVisible();
+  await expect(page.getByText("Search for your start, or tap the map to set A.")).toBeVisible(); // one planner: search or tap
   const tap = (lon: number, lat: number) => page.evaluate(([x, y]) => { const m = (window as any).__gpMap; m.jumpTo({ center: [34.78, 32.077], zoom: 15 }); const p = m.project([x, y]); m.fire("click", { point: p, lngLat: { lng: x, lat: y }, originalEvent: new MouseEvent("click") }); }, [lon, lat]);
   await tap(34.7795, 32.0725);
-  await expect(page.getByText("Now tap your destination")).toBeVisible();
+  await expect(page.getByText("Search for a destination, or tap the map to set B.")).toBeVisible();
   await tap(34.7806, 32.0809);
   await expect(page.locator(".gp-pt")).toHaveCount(2);
   await expect(page.getByText(/^1\.0 km · 5 min/)).toBeVisible();
@@ -307,22 +306,15 @@ test("journey: select points on the map, drag, add waypoints, nudge by keyboard,
   await page.mouse.up();
   await expect.poll(() => calls.length).toBe(n0 + 1);
   expect(calls.at(-1).to[0]).toBeGreaterThan(34.7806);
-  // customise: waypoint without a pointer, then nudge it with buttons, then undo
+  // undo puts B back where it was
   await page.getByRole("button", { name: "Details" }).click();
-  await page.getByRole("button", { name: "Customise route" }).click();
-  await page.getByRole("button", { name: "Add waypoint mid-route" }).click();
-  await expect.poll(() => calls.at(-1).via?.length ?? 0).toBe(1);
-  await expect(page.locator(".gp-pt.via")).toHaveCount(1);
-  await page.getByLabel("Waypoint 1").check();
-  const before = calls.at(-1).via[0][1];
-  await page.getByRole("button", { name: "Move north" }).click();
-  await expect.poll(() => calls.at(-1).via?.[0]?.[1] ?? 0).toBeGreaterThan(before);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => calls.at(-1).via?.[0]?.[1]).toBe(before);
+  await expect.poll(() => calls.at(-1).to[0]).toBe(34.7806);
   // travel modes keep the same points
   await page.getByRole("button", { name: "Cycling" }).first().click();
   await expect.poll(() => calls.at(-1).mode).toBe("bike");
   await expect(page.getByText(/injury crashes recorded within 50 m of the route/)).toBeVisible();
-  await page.getByRole("button", { name: "Done: use this route" }).click();
-  await expect(page.locator(".gp-pt")).toHaveCount(0);
+  // the old step-by-step editor is gone
+  await expect(page.getByRole("button", { name: "Customise route" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move north" })).toHaveCount(0);
 });

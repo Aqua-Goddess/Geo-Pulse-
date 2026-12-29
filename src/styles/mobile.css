@@ -114,3 +114,10 @@ html.mobile .tabbar { grid-template-columns: repeat(4, 1fr); } /* Map tab remove
 .report-switch .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .report-switch .seg button { min-height: 44px; font-size: var(--type-body); }
 .report-switch + .sheet-body { padding-top: var(--spacing-04); }
+
+/* Compact sheet: smaller cap, tighter rhythm, scrolls inside (momentum on iOS) */
+html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(46dvh, calc(100dvh - var(--tab-h) - 132px - var(--safe-t))); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.mobile .sheet-body { gap: var(--spacing-03); padding: var(--spacing-02) var(--margin-mobile) var(--spacing-05); }
+.plan-box { display: grid; gap: var(--spacing-03); }
+.plan-box .instr { margin: 0; font-size: var(--type-body); color: var(--text-2); }
+.plan-box .btnrow { display: flex; gap: var(--spacing-03); }
