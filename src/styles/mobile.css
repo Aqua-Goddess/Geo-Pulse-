@@ -127,3 +127,8 @@ html.mobile .sheet-body { gap: var(--spacing-03); padding: var(--spacing-02) var
 .map-tip-x { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-1); font-size: 20px; cursor: pointer; }
 @keyframes tip-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 @media (prefers-reduced-motion: reduce) { .map-tip { animation: none; } }
+/* Journey search: arrow-only submit (text kept for screen readers) so the longer placeholders fit */
+html.mobile .plan-box .nav-search .btn { font-size: 0; width: 44px; min-width: 44px; padding: 0; justify-content: center; }
+html.mobile .plan-box .nav-search .btn::before { content: "→"; font-size: 18px; }
+html.mobile .plan-box .nav-search input { font-size: 16px; text-overflow: ellipsis; }
+html.mobile .plan-box .nav-search input::placeholder { font-size: 14.5px; }

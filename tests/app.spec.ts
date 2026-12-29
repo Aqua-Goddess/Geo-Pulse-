@@ -139,9 +139,9 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
   await expect(page.getByRole("link", { name: "My reports", exact: true })).toHaveAttribute("href", "#/navigate/saved");
-  await page.getByLabel("From: search a place").fill("Habima"); await page.getByRole("button", { name: "Search", exact: true }).first().click();
+  await page.getByLabel("Start Journey: search for a place").fill("Habima"); await page.getByRole("button", { name: "Search", exact: true }).first().click();
   await page.getByRole("option", { name: /Habima/ }).click();
-  await page.getByLabel("To: search a destination").fill("Rabin"); await page.getByRole("button", { name: "Search", exact: true }).nth(1).click();
+  await page.getByLabel("End Journey: search for destination").fill("Rabin"); await page.getByRole("button", { name: "Search", exact: true }).nth(1).click();
   await page.getByRole("option", { name: /Rabin/ }).click();
   // the route is planned as soon as both places are chosen
   await expect(page.getByText(/crashes near route/)).toBeVisible(); // slim summary strip first, map stays visible
@@ -175,7 +175,7 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.getByRole("button", { name: "Details" }).click(); // returns to the map-first summary strip
   expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected);
   await expect(page.getByRole("button", { name: "Driving" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("To: search a destination")).toHaveValue(/Rabin/);
+  await expect(page.getByLabel("End Journey: search for destination")).toHaveValue(/Rabin/);
 });
 
 test("navigation reaches every Intelligence screen without errors", async ({ page }) => {
@@ -289,10 +289,10 @@ test("journey: tap the map to set A and B, drag to adjust, undo; recalculates ea
     return r.fulfill({ json: { code: "Ok", routes: [{ distance: 1000 + 100 * (pts.length - 2), duration: 300, geometry: { type: "LineString", coordinates: pts } }] } }); });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
-  await expect(page.getByText("Search for your start, or tap the map to set A.")).toBeVisible(); // one planner: search or tap
+  await expect(page.getByText(/tap directly on the map to set your start/)).toBeVisible(); // one planner: search or tap
   const tap = (lon: number, lat: number) => page.evaluate(([x, y]) => { const m = (window as any).__gpMap; m.jumpTo({ center: [34.78, 32.077], zoom: 15 }); const p = m.project([x, y]); m.fire("click", { point: p, lngLat: { lng: x, lat: y }, originalEvent: new MouseEvent("click") }); }, [lon, lat]);
   await tap(34.7795, 32.0725);
-  await expect(page.getByText("Search for a destination, or tap the map to set B.")).toBeVisible();
+  await expect(page.getByText(/tap directly on the map to set your destination/)).toBeVisible();
   await tap(34.7806, 32.0809);
   await expect(page.locator(".gp-pt")).toHaveCount(2);
   await expect(page.getByText(/^1\.0 km · 5 min/)).toBeVisible();

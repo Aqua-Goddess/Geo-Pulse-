@@ -102,12 +102,11 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
           <button className="map-tip-x" aria-label="Dismiss tip" onClick={() => setTipGone(true)}>×</button>
         </div>, map.getContainer())}
       {!prog && <div className="plan-box">
-        <p className="instr" role="status">{!a ? "Search for your start, or tap the map to set A." : !b ? "Search for a destination, or tap the map to set B." : "Drag A or B on the map to adjust the route."}</p>
-        <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={(p) => { setA(p); if (b) plan(mode, { a: p, b, via: [] }); }} />
+        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
+        <PlaceSearch placeholder="Start Journey: search for a place" value={a?.name} onPick={(p) => { setA(p); if (b) plan(mode, { a: p, b, via: [] }); }} />
+        <PlaceSearch placeholder="End Journey: search for destination" value={b?.name} onPick={(p) => { setB(p); if (a) plan(mode, { a, b: p, via: [] }); }} />
         <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onLocate}><Icon.locate size={16} /> Use my location (asks permission)</button>
         {geoMsg && <p className="muted" role="status">{geoMsg}</p>}
-        <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={(p) => { setB(p); if (a) plan(mode, { a, b: p, via: [] }); }} />
-        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
         {state === "busy" && <p className="muted" role="status">Finding a route…</p>}
         {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ display: "block", marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
         {(a || b) && <div className="btnrow"><button className="btn ghost" onClick={undo} disabled={!history.length || state === "busy"}>Undo</button><button className="btn ghost" onClick={reset} disabled={state === "busy"}>Clear points</button></div>}
