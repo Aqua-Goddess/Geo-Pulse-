@@ -36,6 +36,8 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
 
   const near = useMemo(() => (routeLine ? crashesNearRoute(crashes, routeLine.line, CORRIDOR_M).map((c) => ({ c, along: locateOnLine(c.lat!, c.lon!, routeLine.line).along })) : []), [routeLine, crashes]);
   const sev = useMemo(() => ({ f: near.filter((x) => x.c.severity === "1").length, s: near.filter((x) => x.c.severity === "2").length, l: near.filter((x) => x.c.severity === "3").length }), [near]);
+  const [details, setDetails] = useState(false);
+  useEffect(() => setDetails(false), [!!routeLine]); // a new trip opens as a slim strip so the map stays visible; mode changes keep the view
   const spots = useMemo(() => junctionSummaries(near.map((x) => x.c)).slice(0, 5), [near]);
   const [nearInc, setNearInc] = useState<(PublicIncident & { distance_m: number; along_m: number })[]>([]);
   useEffect(() => { // PostGIS corridor query on the shared backend
@@ -96,8 +98,23 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
     </div>
   );
 
+  if (!prog && routeLine && state !== "error" && !details && planMode !== "custom") return (
+    <div className="sheet-body route-strip" aria-label="Route summary">
+      <div className="rs-main">
+        <div className="route-head"><b>{km(routeLine.metres)}</b> · <b>{mins(routeLine.seconds)}</b><span className="muted"> by {{ foot: "walking", bike: "cycling", car: "driving" }[routeLine.profile]}</span></div>
+        <div className="sev-row" title={`Injury crashes recorded within ${CORRIDOR_M} m of the route, 2020–2024`}><span><b>{near.length}</b>&nbsp;crashes near route:</span><span><i className="dot f" />{sev.f} fatal</span><span><i className="dot s" />{sev.s} severe</span><span><i className="dot l" />{fmt(sev.l)} light</span></div>
+        <p className="muted rs-note">Past records within {CORRIDOR_M} m, not a safety rating.</p>
+      </div>
+      <div className="rs-actions">
+        <button className="btn" onClick={() => setDetails(true)} title="Junctions, reports, turn list and route editing">Details</button>
+        <button className="btn primary" onClick={start} title="Shows progress along the route; asks for your location">Start</button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="sheet-body">
+      {!prog && routeLine && state !== "error" && planMode !== "custom" && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={() => setDetails(false)} title="Shrink this panel to a summary so you can see the map">↓ Show map with summary</button>}
       {!prog && <div className="seg plan-modes" role="group" aria-label="How to set the route">
         {([["search", "Search locations"], ["pick", "Select on map"], ["custom", "Customise route"]] as const).map(([k, n]) =>
           <button key={k} aria-pressed={planMode === k} disabled={k === "custom" && !routeLine && planMode !== "custom"} onClick={() => { setPlanMode(k); setSel(0); if (k !== "custom" && via.length) { setVia([]); if (a && b) plan(mode, { a, b, via: [] }); } }}>{n}</button>)}
@@ -107,7 +124,7 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
         <p className="instr" role="status">{planMode === "pick"
           ? (!a ? "Tap the map to set your start (A)." : !b ? "Now tap the map to set your destination (B)." : "Drag A or B to reposition them, or use the buttons below. The route updates when you drop a point.")
           : (via.length >= MAX_VIA ? `Up to ${MAX_VIA} waypoints. Drag them towards the roads you prefer.` : "Tap the map to add a waypoint, then drag it towards a road you prefer. Panning the map never changes the route.")}</p>
-        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
+        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ display: "block", marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
         <div className="pt-list" role="radiogroup" aria-label="Point to move">{pointList.map((t, i) =>
           <label key={String(t.key)} className="pt-row"><input type="radio" name="pt" checked={sel === i} onChange={() => setSel(i)} disabled={!t.p} />
             <span>{t.label}</span><span className="muted">{t.p ? `${t.p[1].toFixed(5)}, ${t.p[0].toFixed(5)}` : "not set"}</span></label>)}</div>

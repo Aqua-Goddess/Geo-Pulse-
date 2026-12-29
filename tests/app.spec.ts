@@ -145,6 +145,8 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.getByLabel("To: search a destination").fill("Rabin"); await page.getByRole("button", { name: "Search", exact: true }).nth(1).click();
   await page.getByRole("option", { name: /Rabin/ }).click();
   await page.getByRole("button", { name: "Plan route" }).click();
+  await expect(page.getByText(/crashes near route/)).toBeVisible(); // slim summary strip first, map stays visible
+  await page.getByRole("button", { name: "Details" }).click();
   await expect(page.getByText(/injury crashes recorded within 50 m of the route/)).toBeVisible();
   const shown = Number(await page.locator(".big-stat .v").textContent());
   const expected = await page.evaluate(async () => {
@@ -171,6 +173,7 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.locator(".list-row", { hasText: "View →" }).first().click();
   await page.getByRole("button", { name: "← Back to journey" }).click();
   await expect(page).toHaveURL(/#\/navigate\/journey/);
+  await page.getByRole("button", { name: "Details" }).click(); // returns to the map-first summary strip
   expect(Number(await page.locator(".big-stat .v").textContent())).toBe(expected);
   await expect(page.getByRole("button", { name: "Driving" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("To: search a destination")).toHaveValue(/Rabin/);
@@ -306,6 +309,7 @@ test("journey: select points on the map, drag, add waypoints, nudge by keyboard,
   await expect.poll(() => calls.length).toBe(n0 + 1);
   expect(calls.at(-1).to[0]).toBeGreaterThan(34.7806);
   // customise: waypoint without a pointer, then nudge it with buttons, then undo
+  await page.getByRole("button", { name: "Details" }).click();
   await page.getByRole("button", { name: "Customise route" }).click();
   await page.getByRole("button", { name: "Add waypoint mid-route" }).click();
   await expect.poll(() => calls.at(-1).via?.length ?? 0).toBe(1);

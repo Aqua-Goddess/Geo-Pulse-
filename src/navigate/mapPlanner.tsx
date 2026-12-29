@@ -67,7 +67,7 @@ export function useMapPlanner({ map, mode, pts, route, onChange }: { map: MLMap 
     if (!map || mode === "search") return;
     const add = (lon: number, lat: number, label: string, kind: string, drop: (lon: number, lat: number) => void) => {
       const el = document.createElement("div");
-      el.className = `gp-pt ${kind}`; el.textContent = label; el.setAttribute("aria-hidden", "true"); el.dataset.pt = label;
+      el.className = `gp-pt ${kind}`; el.textContent = label; el.setAttribute("aria-hidden", "true"); el.dataset.pt = label; el.title = label === "A" ? "Start (A): drag to move" : label === "B" ? "Destination (B): drag to move" : `Waypoint ${label}: drag to move`;
       el.addEventListener("click", (ev) => ev.stopPropagation()); // a tap on a marker never adds another point
       const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([lon, lat]).addTo(map);
       m.on("dragend", () => { const ll = m.getLngLat(); drop(ll.lng, ll.lat); });

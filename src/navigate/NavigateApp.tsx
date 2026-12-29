@@ -100,7 +100,21 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates;
         setView({ kind: f.properties.kind, key: String(f.properties.key), lat, lon, names: nearbyStreetNames(map, { lng: lon, lat }) });
       });
-      map.on("mousemove", (e) => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["gp-junctions", "gp-points", "gp-incidents"] }).length ? "pointer" : ""; });
+      // Hover tooltips (mouse only; on touch the legend explains the marks and a tap opens details).
+      const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "gp-tip", offset: 12 });
+      const SEVW: Record<number, string> = { 1: "Fatal", 2: "Severe", 3: "Light" };
+      map.on("mousemove", (e) => {
+        const f = map.queryRenderedFeatures(e.point, { layers: ["gp-incidents", "gp-junctions", "gp-points", "gp-clusters"].filter((l) => map.getLayer(l)) })[0];
+        map.getCanvas().style.cursor = f && f.layer.id !== "gp-clusters" ? "pointer" : "";
+        if (!f) { tip.remove(); return; }
+        const p = f.properties ?? {};
+        const text = f.layer.id === "gp-incidents" ? `Report to GeoPulse (${p.test ? "TEST" : p.cls}) · click for details`
+          : f.layer.id === "gp-junctions" ? `Junction · ${p.count} recorded injury crashes, 2020–2024 · click for details`
+          : f.layer.id === "gp-points" ? `${SEVW[p.sev] ?? ""} injury crash · click for details`
+          : `${p.point_count} crashes in this area · zoom in to see them`;
+        tip.setLngLat(e.lngLat).setText(text).addTo(map);
+      });
+      map.getCanvas().addEventListener("mouseleave", () => tip.remove());
     });
     return () => { setReady(false); mapRef.current = null; safeRemove(map); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,6 +191,22 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           </> : <p className="muted">Shared reporting is not connected in this version.</p>}
         </div>
       )}
+      {(tab === "map" || tab === "journey") && <details className="map-legend">
+        <summary title="What the colours and shapes on the map mean">Legend</summary>
+        <ul>
+          {tab === "journey" && <>
+            <li><i className="lg-line" aria-hidden />Your route</li>
+            <li><i className="lg-pin a" aria-hidden>A</i>Start · <i className="lg-pin" aria-hidden>B</i>Destination (drag to move)</li>
+          </>}
+          <li><i className="lg-dot" style={{ background: SEV_HEX[1], width: 13, height: 13 }} aria-hidden />Fatal crash</li>
+          <li><i className="lg-dot" style={{ background: SEV_HEX[2], width: 10, height: 10 }} aria-hidden />Severe crash</li>
+          <li><i className="lg-dot" style={{ background: SEV_HEX[3], width: 7, height: 7 }} aria-hidden />Light crash</li>
+          <li><i className="lg-ring" aria-hidden>3</i>Junction: number = recorded crashes</li>
+          <li><i className="lg-inc" aria-hidden>!</i>Hazard reported to GeoPulse</li>
+          <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>
+        </ul>
+        <p>Injury crashes recorded 2020–2024 (CBS). Past records, not a safety rating. Tap a mark for details.</p>
+      </details>}
       <section className={`sheet ${tab === "map" && !view && !incident ? "peek" : ""} ${collapsed ? "collapsed" : ""}`} aria-label="Details">
         <button className="handle-btn" aria-expanded={!collapsed} aria-label={collapsed ? "Expand panel" : "Collapse panel to see the map"} onClick={() => setCollapsed(!collapsed)}><span className="handle" aria-hidden /></button>
         {tab === "map" && incident && <IncidentSheet i={incident} onClose={() => setIncident(null)} />}
