@@ -70,3 +70,10 @@ html.mobile .nav-app { overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) { html.mobile * { transition: none !important; animation: none !important; } }
 /* keep the map usable under an open sheet: at most ~60% of the screen; the sheet scrolls, and the handle collapses it */
 html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(60dvh, calc(100dvh - var(--tab-h) - 132px - var(--safe-t))); }
+
+/* Select on map: slim bar while placing A/B */
+.sheet-body.pick-bar { display: flex; align-items: center; gap: var(--spacing-03); flex-wrap: nowrap; }
+.pick-bar .gp-pt { position: static; flex: none; }
+.pick-bar .instr { flex: 1; margin: 0; min-width: 0; }
+.pick-bar .btn { flex: none; }
+.pick-bar ~ .sheet-body, .pick-bar ~ * { display: none; }

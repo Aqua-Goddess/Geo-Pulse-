@@ -86,6 +86,16 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   const nextStep = routeLine?.steps?.find((s) => (locateOnLine(routeLine.line[s.wayPoints[0]][1], routeLine.line[s.wayPoints[0]][0], routeLine.line).along) > along + 5);
   const ahead = near.filter((x) => x.along > along), aheadInc = nearInc.filter((i) => i.along_m > along);
 
+  // While picking A/B the panel shrinks to one bar so the map stays tappable.
+  if (!prog && planMode === "pick" && (!a || !b)) return (
+    <div className="sheet-body pick-bar">
+      <span className={`gp-pt ${a ? "b" : "a"}`} aria-hidden>{a ? "B" : "A"}</span>
+      <p className="instr" role="status">{!a ? "Tap the map to set your start" : "Now tap your destination"}</p>
+      {a && <button className="btn ghost" onClick={undo} disabled={!history.length}>Undo</button>}
+      <button className="btn ghost" onClick={() => setPlanMode("search")}>Cancel</button>
+    </div>
+  );
+
   return (
     <div className="sheet-body">
       {!prog && <div className="seg plan-modes" role="group" aria-label="How to set the route">

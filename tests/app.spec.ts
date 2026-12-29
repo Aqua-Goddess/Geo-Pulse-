@@ -288,10 +288,10 @@ test("journey: select points on the map, drag, add waypoints, nudge by keyboard,
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
   await page.getByRole("button", { name: "Select on map" }).click();
-  await expect(page.getByText("Tap the map to set your start (A).")).toBeVisible();
+  await expect(page.getByText("Tap the map to set your start")).toBeVisible();
   const tap = (lon: number, lat: number) => page.evaluate(([x, y]) => { const m = (window as any).__gpMap; m.jumpTo({ center: [34.78, 32.077], zoom: 15 }); const p = m.project([x, y]); m.fire("click", { point: p, lngLat: { lng: x, lat: y }, originalEvent: new MouseEvent("click") }); }, [lon, lat]);
   await tap(34.7795, 32.0725);
-  await expect(page.getByText("Now tap the map to set your destination (B).")).toBeVisible();
+  await expect(page.getByText("Now tap your destination")).toBeVisible();
   await tap(34.7806, 32.0809);
   await expect(page.locator(".gp-pt")).toHaveCount(2);
   await expect(page.getByText(/^1\.0 km · 5 min/)).toBeVisible();
