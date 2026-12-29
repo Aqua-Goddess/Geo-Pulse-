@@ -103,10 +103,11 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
           <button key={k} aria-pressed={planMode === k} disabled={k === "custom" && !routeLine && planMode !== "custom"} onClick={() => { setPlanMode(k); setSel(0); if (k !== "custom" && via.length) { setVia([]); if (a && b) plan(mode, { a, b, via: [] }); } }}>{n}</button>)}
       </div>}
       {!prog && planMode !== "search" && <div className="planner" aria-label="Map route editor">
-        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (routeLine) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
+        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
         <p className="instr" role="status">{planMode === "pick"
           ? (!a ? "Tap the map to set your start (A)." : !b ? "Now tap the map to set your destination (B)." : "Drag A or B to reposition them, or use the buttons below. The route updates when you drop a point.")
           : (via.length >= MAX_VIA ? `Up to ${MAX_VIA} waypoints. Drag them towards the roads you prefer.` : "Tap the map to add a waypoint, then drag it towards a road you prefer. Panning the map never changes the route.")}</p>
+        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ marginTop: 8 }} onClick={() => plan()} disabled={state === "busy"}>Try again</button></StateMessage>}
         <div className="pt-list" role="radiogroup" aria-label="Point to move">{pointList.map((t, i) =>
           <label key={String(t.key)} className="pt-row"><input type="radio" name="pt" checked={sel === i} onChange={() => setSel(i)} disabled={!t.p} />
             <span>{t.label}</span><span className="muted">{t.p ? `${t.p[1].toFixed(5)}, ${t.p[0].toFixed(5)}` : "not set"}</span></label>)}</div>
@@ -130,10 +131,10 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
         <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onLocate}><Icon.locate size={16} /> Use my location (asks permission)</button>
         {geoMsg && <p className="muted" role="status">{geoMsg}</p>}
         <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={setB} />
-        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (routeLine) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
+        <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
         <button className="btn wide" disabled={!a || !b || state === "busy"} onClick={() => plan()}>{state === "busy" ? "Finding a route…" : routeLine ? "Recalculate route" : "Plan route"}</button>
       </div>}
-      {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. You can still open directions in Google Maps.</StateMessage>}
+      {state === "error" && planMode === "search" && <StateMessage kind="error" title="Route unavailable">{err}. You can still open directions in Google Maps.</StateMessage>}
 
       {routeLine && state !== "error" && <>
         {prog ? (
