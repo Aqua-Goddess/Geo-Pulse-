@@ -107,7 +107,7 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
         <p className="instr" role="status">{planMode === "pick"
           ? (!a ? "Tap the map to set your start (A)." : !b ? "Now tap the map to set your destination (B)." : "Drag A or B to reposition them, or use the buttons below. The route updates when you drop a point.")
           : (via.length >= MAX_VIA ? `Up to ${MAX_VIA} waypoints. Drag them towards the roads you prefer.` : "Tap the map to add a waypoint, then drag it towards a road you prefer. Panning the map never changes the route.")}</p>
-        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ marginTop: 8 }} onClick={() => plan()} disabled={state === "busy"}>Try again</button></StateMessage>}
+        {state === "error" && <StateMessage kind="error" title="Route unavailable">{err}. Move a point onto a street, or try again.<button className="btn" style={{ marginTop: 8 }} onClick={() => plan()}>Try again</button></StateMessage>}
         <div className="pt-list" role="radiogroup" aria-label="Point to move">{pointList.map((t, i) =>
           <label key={String(t.key)} className="pt-row"><input type="radio" name="pt" checked={sel === i} onChange={() => setSel(i)} disabled={!t.p} />
             <span>{t.label}</span><span className="muted">{t.p ? `${t.p[1].toFixed(5)}, ${t.p[0].toFixed(5)}` : "not set"}</span></label>)}</div>
