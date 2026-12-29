@@ -130,7 +130,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
     (m.getSource("gp-route") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: routeLine ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: routeLine.line } }] : [] });
-    if (routeLine) { const b = new maplibregl.LngLatBounds(); routeLine.line.forEach((c) => b.extend(c)); m.fitBounds(b, { padding: { top: 90, bottom: 340, left: 40, right: 40 }, maxZoom: 16, duration: 500 }); }
+    if (routeLine) { const b = new maplibregl.LngLatBounds(); routeLine.line.forEach((c) => b.extend(c)); const sheetH = document.querySelector(".sheet")?.getBoundingClientRect().height ?? 280; // fit the route into the map left visible above the sheet
+      m.fitBounds(b, { padding: { top: 90, bottom: Math.min(sheetH + 60, m.getContainer().clientHeight - 160), left: 40, right: 40 }, maxZoom: 16, duration: 500 }); }
   }, [routeLine, ready]);
   const setPins = (pins: { lat: number; lon: number; role: string }[]) => { const m = mapRef.current; if (m?.getSource("gp-pins")) (m.getSource("gp-pins") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: pins.map((p) => ({ type: "Feature", properties: { role: p.role }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) }); };
   const locate = () => {
