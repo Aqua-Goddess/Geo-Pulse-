@@ -17,7 +17,7 @@ import type { Sev } from "../data/aggregate";
 import { fmt, StateMessage } from "../ds/components";
 import { NO_MAP_MESSAGE, webglAvailable, addCrashLayers, createMap, safeRemove, nearbyStreetNames, setCrashData, setSelected, SEV_HEX, TA_BOUNDS } from "../map/mapCore";
 import { googleMapsUrl, searchPlaces, type Place, type Route } from "../services/geo";
-import { HAZARDS, KEYS, nowIso, uid, useLocal, type CommunityReport, type HazardCategory, type SavedPlace } from "../store/local";
+import { HAZARDS, KEYS, nowIso, uid, useLocal, type CommunityReport, type HazardCategory } from "../store/local";
 
 type Tab = "map" | "journey" | "report" | "civic" | "saved" | "about";
 type View = { kind: "junction" | "crash"; key: string; lat: number; lon: number; names: string[] };
@@ -224,7 +224,6 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}
         {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} map={ready ? mapRef.current : null} />}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
-        {tab === "journey" && <SavedPlaces onOpen={(p) => { if (p.kind === "junction" && p.key) setView({ kind: "junction", key: p.key, lat: p.lat, lon: p.lon, names: [p.name] }); mapRef.current?.easeTo({ center: [p.lon, p.lat], zoom: 16 }); nav("map"); }} />}
         {tab === "civic" && (civicSel ? <CivicDetail issue={civicSel} crashes={crashes} onBack={() => setCivicSel(null)} />
           : <CivicList state={civic} crashes={crashes} testMode={layers.test} onOpen={(i) => { setCivicSel(i); mapRef.current?.easeTo({ center: [i.lon, i.lat], zoom: 16.5 }); }} />)}
         {tab === "saved" && <MyReportsScreen />}
@@ -255,13 +254,11 @@ function MapHome({ viewKey, setViewKey, rows, geoMsg, onReport }: { viewKey: str
 }
 
 function PlaceSheet({ view, crashes, meta, onClose, onBack }: { view: View; crashes: Crash[]; meta: Meta; onClose: () => void; onBack?: () => void }) {
-  const [saved, setSaved] = useLocal<SavedPlace[]>(KEYS.saved, []);
   const recs = recordsAt(crashes, view.kind, view.key);
   const serious = recs.filter((r) => r.severity !== "3").length;
   const ped = recs.filter((r) => r.type === "1").length;
   const top = countBy(recs, (r) => r.type)[0];
   const name = view.names.length ? view.names.slice(0, 2).join(" & ") : view.kind === "junction" ? "Junction" : "Location";
-  const isSaved = saved.some((s) => s.key === view.key);
   return (
     <div className="sheet-body">
       {onBack && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onBack}>← Back to journey</button>}
@@ -277,8 +274,6 @@ function PlaceSheet({ view, crashes, meta, onClose, onBack }: { view: View; cras
         <p>Police recorded {recs.length} injury crash{recs.length === 1 ? "" : "es"} {view.kind === "junction" ? "at this junction" : "at this spot"} between 2020 and 2024. That is a fact about the past, not a prediction. The data does not include traffic volumes, crashes without injury, or causes, so a busy junction can show more crashes simply because more people use it.{view.kind === "junction" ? " Crashes at junctions are placed on the junction point, not their exact spot." : ""}</p>
         <p>Source: Central Bureau of Statistics, police-reported injury crashes.</p></details>
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="btn wide" onClick={() => setSaved((p) => (isSaved ? p.filter((s) => s.key !== view.key) : [{ id: uid(), name, lat: view.lat, lon: view.lon, kind: view.kind === "junction" ? "junction" : "place", key: view.key, saved: nowIso() }, ...p]))}>
-          <Icon.star size={16} /> {isSaved ? "Saved" : "Save place"}</button>
         <a className="btn wide" href={googleMapsUrl(null, { name, lat: view.lat, lon: view.lon }, "car")} target="_blank" rel="noreferrer"><Icon.external size={16} /> Directions in Google Maps</a>
       </div>
     </div>
@@ -355,17 +350,6 @@ function ReportFlow({ map }: { map: MLMap | null }) {
         <div style={{ display: "flex", gap: 8 }}><button className="btn ghost" onClick={() => setStep(3)}>Back</button>
           <button className="btn wide" onClick={() => { const r: CommunityReport = { id: uid(), lat: loc.lat, lon: loc.lon, category: cat, description: desc.trim(), nearby: loc.nearby, submitted: nowIso(), status: "Pending review", officerNotes: "", history: [{ at: nowIso(), text: "Submitted by a member of the public (GeoPulse Navigate)" }] }; setReports([r, ...reports]); setDone(r); }}>Submit report</button></div>
       </>}
-    </div>
-  );
-}
-
-function SavedPlaces({ onOpen }: { onOpen: (p: SavedPlace) => void }) {
-  const [saved, setSaved] = useLocal<SavedPlace[]>(KEYS.saved, []);
-  return (
-    <div className="sheet-body">
-      <div className="label">Saved places ({saved.length})</div>
-      {!saved.length ? <p className="muted">Tap a place on the map and choose “Save place”.</p> : <div className="list">{saved.map((p) => (
-        <div key={p.id} className="list-row" style={{ cursor: "default" }}><button className="t linkbtn" onClick={() => onOpen(p)}>{p.name}</button><button className="btn ghost" onClick={() => setSaved((x) => x.filter((y) => y.id !== p.id))}>Remove</button></div>))}</div>}
     </div>
   );
 }

@@ -138,13 +138,12 @@ test("journey preview uses the routing response and counts crashes near the rout
   await page.route("**/routing.openstreetmap.de/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 1050, duration: 240, geometry: { type: "LineString", coordinates: [[34.7795, 32.0725], [34.7806, 32.0809]] } }] } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/navigate/journey"); await mapReady(page);
-  await expect(page.getByText(/^Saved places \(\d+\)$/)).toBeVisible(); // saved places live under the journey planner
   await expect(page.getByRole("link", { name: "My reports", exact: true })).toHaveAttribute("href", "#/navigate/saved");
   await page.getByLabel("From: search a place").fill("Habima"); await page.getByRole("button", { name: "Search", exact: true }).first().click();
   await page.getByRole("option", { name: /Habima/ }).click();
   await page.getByLabel("To: search a destination").fill("Rabin"); await page.getByRole("button", { name: "Search", exact: true }).nth(1).click();
   await page.getByRole("option", { name: /Rabin/ }).click();
-  await page.getByRole("button", { name: "Plan route" }).click();
+  // the route is planned as soon as both places are chosen
   await expect(page.getByText(/crashes near route/)).toBeVisible(); // slim summary strip first, map stays visible
   await page.getByRole("button", { name: "Details" }).click();
   await expect(page.getByText(/injury crashes recorded within 50 m of the route/)).toBeVisible();

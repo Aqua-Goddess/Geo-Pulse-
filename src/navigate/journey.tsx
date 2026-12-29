@@ -32,7 +32,7 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   useEffect(() => { kept = { a, b, mode, plan: planMode, via }; }, [a, b, mode, planMode, via]);
   const [state, setState] = useState<"idle" | "busy" | "error">("idle"); const [err, setErr] = useState("");
   const [prog, setProg] = useState<Progress>(null); const [gpsMsg, setGpsMsg] = useState(""); const watch = useRef<number | null>(null);
-  useEffect(() => { if (me && !a) setA(me); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (me && !a) { setA(me); if (b) plan(mode, { a: me, b, via: [] }); } }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const near = useMemo(() => (routeLine ? crashesNearRoute(crashes, routeLine.line, CORRIDOR_M).map((c) => ({ c, along: locateOnLine(c.lat!, c.lon!, routeLine.line).along })) : []), [routeLine, crashes]);
   const sev = useMemo(() => ({ f: near.filter((x) => x.c.severity === "1").length, s: near.filter((x) => x.c.severity === "2").length, l: near.filter((x) => x.c.severity === "3").length }), [near]);
@@ -144,12 +144,12 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
         {state === "busy" && <p className="muted" role="status">Recalculating the route…</p>}
       </div>}
       {!prog && planMode === "search" && <div style={{ display: "grid", gap: 8 }}>
-        <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={setA} />
+        <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={(p) => { setA(p); if (b) plan(mode, { a: p, b, via: [] }); }} />
         <button className="btn ghost" style={{ justifySelf: "start" }} onClick={onLocate}><Icon.locate size={16} /> Use my location (asks permission)</button>
         {geoMsg && <p className="muted" role="status">{geoMsg}</p>}
-        <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={setB} />
+        <PlaceSearch placeholder="To: search a destination" value={b?.name} onPick={(p) => { setB(p); if (a) plan(mode, { a, b: p, via: [] }); }} />
         <div className="seg modes" role="group" aria-label="How are you travelling?">{([["foot", "Walking", Icon.walk], ["bike", "Cycling", Icon.bike], ["car", "Driving", Icon.car]] as const).map(([m, n, Ic]) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (a && b) plan(m); }}><Ic size={18} /><span>{n}</span></button>)}</div>
-        <button className="btn wide" disabled={!a || !b || state === "busy"} onClick={() => plan()}>{state === "busy" ? "Finding a route…" : routeLine ? "Recalculate route" : "Plan route"}</button>
+        {state === "busy" && <p className="muted" role="status">Finding a route…</p>}
       </div>}
       {state === "error" && planMode === "search" && <StateMessage kind="error" title="Route unavailable">{err}. You can still open directions in Google Maps.</StateMessage>}
 
@@ -192,7 +192,6 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
           : <p className="muted">Turn instructions are not available from this routing service.</p>}
       </>}
       {b && <a className="btn ghost wide" href={googleMapsUrl(a, b, mode)} target="_blank" rel="noreferrer"><Icon.external size={16} /> Open in Google Maps instead</a>}
-      <p className="muted">GeoPulse does not suggest “safer” routes: there is no validated method for that. Never use your phone while driving or riding.</p>
     </div>
   );
 }
