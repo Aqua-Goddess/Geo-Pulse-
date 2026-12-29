@@ -106,3 +106,5 @@ html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(60dvh, calc(100d
 .route-strip .sev-row { flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
 .route-strip .rs-note { margin: 2px 0 0; font-size: 12px; }
 .route-strip .rs-actions { display: grid; gap: 6px; }
+/* cross drawn inside the map at the centre of the visible area (see MapCross) */
+.crosshair.on-map, html.mobile .crosshair.on-map { position: absolute; z-index: 3; }

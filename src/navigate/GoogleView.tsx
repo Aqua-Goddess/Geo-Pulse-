@@ -1,6 +1,8 @@
 // Optional Google Maps view for GeoPulse Navigate. Same filtered features, same place sheet; MapLibre stays the default.
 // The key is a browser key (Google Maps Demo Key) read from VITE_GOOGLE_MAPS_KEY in .env.local (git-ignored).
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { Map as MLMap } from "maplibre-gl";
 import { SEV_HEX } from "../map/mapCore";
 import type { Route } from "../services/geo";
 
@@ -102,4 +104,24 @@ export function GoogleView({ fc, selectedKey, routeLine, onPick }: { fc: GeoJSON
       {state === "ready" && note && <div className="gm-note" role="status">{note}</div>}
     </div>
   );
+}
+
+/** The "point under the cross" marker, drawn on the GeoPulse map at the centre of the part not covered by the panel.
+ *  Map padding moves getCenter() to that same spot, so visibleCentre() reads exactly where the cross is. */
+export function MapCross({ map }: { map: MLMap | null }) {
+  const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!map || shownGoogleMap.current) return;
+    const box = map.getContainer();
+    const fit = () => {
+      const sheet = document.querySelector(".sheet"), r = box.getBoundingClientRect();
+      const bottom = sheet ? Math.max(0, Math.min(r.height - 120, r.bottom - sheet.getBoundingClientRect().top)) : 0;
+      map.setPadding({ top: 72, bottom, left: 0, right: 0 });
+      const p = map.project(map.getCenter()); setPt({ x: p.x, y: p.y });
+    };
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(box); const s = document.querySelector(".sheet"); if (s) ro.observe(s);
+    return () => { ro.disconnect(); map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); };
+  }, [map]);
+  return map && pt ? createPortal(<div className="crosshair on-map" style={{ left: pt.x, top: pt.y }} aria-hidden />, map.getContainer()) : null;
 }

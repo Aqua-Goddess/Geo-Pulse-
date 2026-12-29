@@ -6,7 +6,7 @@ import { applyFilters, countBy, DEFAULT_FILTERS, recordsAt, share, toFeatures, t
 import type { Meta } from "../data/useData";
 import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
-import { GoogleView, visibleCentre } from "./GoogleView";
+import { GoogleView, MapCross, visibleCentre } from "./GoogleView";
 import { Journey, type Progress } from "./journey";
 import { journeyPicking } from "./mapPlanner";
 import { CivicDetail, CivicList, useCivic } from "./civic";
@@ -328,7 +328,7 @@ function ReportFlow({ map }: { map: MLMap | null }) {
       </>}
       {step === 1 && <>
         <p>Move the map so the cross sits on the hazard, then confirm. Your own location is not used or stored.</p>
-        <div className="crosshair" aria-hidden />
+        <MapCross map={map} />
         <button className="btn wide" onClick={pickCentre}><Icon.pin size={16} /> Use the point under the cross</button>
       </>}
       {step === 2 && <>

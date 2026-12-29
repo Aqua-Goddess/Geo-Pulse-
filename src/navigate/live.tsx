@@ -4,7 +4,7 @@ import type { Map as MLMap } from "maplibre-gl";
 import { Icon } from "../ds/icons";
 import { StateMessage } from "../ds/components";
 import { nearbyStreetNames } from "../map/mapCore";
-import { visibleCentre } from "./GoogleView";
+import { MapCross, visibleCentre } from "./GoogleView";
 import { CATEGORIES, CATEGORY_NAME, INCIDENT_NAME, VERIFICATION_HELP, VERIFICATION_NAME, citizenSession, friendlyError, supabase, type Category, type PublicIncident, type ReportEvent, type ReportRow } from "../services/backend";
 
 export const POLL_MS = 20_000;
@@ -98,7 +98,7 @@ export function ConnectedReportFlow({ map, testMode }: { map: MLMap | null; test
       </>}
       {step === 2 && <>
         <p>Move the map so the cross sits on the spot, or use your current location.</p>
-        <div className="crosshair" aria-hidden />
+        <MapCross map={map} />
         <button className="btn wide" onClick={fromMap}><Icon.pin size={16} /> Use the point under the cross</button>
         <button className="btn ghost wide" onClick={fromGps}><Icon.locate size={16} /> Use my current location (asks permission)</button>
         {err && <p className="muted" role="alert">{err}</p>}
