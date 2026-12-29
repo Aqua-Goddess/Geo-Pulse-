@@ -85,7 +85,7 @@ html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(60dvh, calc(100d
 .map-legend summary::after { content: "▾"; margin-left: 6px; color: var(--ochre); }
 .map-legend[open] summary::after { content: "▴"; }
 .map-legend ul { list-style: none; margin: 0; padding: 0 14px; display: grid; gap: 8px; }
-.map-legend li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.map-legend li { display: flex; align-items: center; gap: 8px; }
 .map-legend p { margin: 10px 14px 12px; color: var(--text-2); font-size: 12px; line-height: 1.4; }
 .lg-line { width: 22px; height: 5px; border-radius: 3px; background: #c2812f; flex: none; }
 .lg-dot { border-radius: 50%; border: 1px solid #0b0c0a; flex: none; margin: 0 3px; }

@@ -196,12 +196,13 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         <ul>
           {tab === "journey" && <>
             <li><i className="lg-line" aria-hidden />Your route</li>
-            <li><i className="lg-pin a" aria-hidden>A</i>Start · <i className="lg-pin" aria-hidden>B</i>Destination (drag to move)</li>
+            <li><i className="lg-pin a" aria-hidden>A</i>Start (drag to move)</li>
+            <li><i className="lg-pin" aria-hidden>B</i>Destination (drag to move)</li>
           </>}
           <li><i className="lg-dot" style={{ background: SEV_HEX[1], width: 13, height: 13 }} aria-hidden />Fatal crash</li>
           <li><i className="lg-dot" style={{ background: SEV_HEX[2], width: 10, height: 10 }} aria-hidden />Severe crash</li>
           <li><i className="lg-dot" style={{ background: SEV_HEX[3], width: 7, height: 7 }} aria-hidden />Light crash</li>
-          <li><i className="lg-ring" aria-hidden>3</i>Junction: number = recorded crashes</li>
+          <li><i className="lg-ring" aria-hidden>3</i>Junction: number of crashes</li>
           <li><i className="lg-inc" aria-hidden>!</i>Hazard reported to GeoPulse</li>
           <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>
         </ul>
