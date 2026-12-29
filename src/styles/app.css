@@ -28,7 +28,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn:hover { background: var(--surface-3); }
 .btn.ghost { background: none; border-color: transparent; color: var(--text-2); }
 .btn.ghost:hover { color: var(--text-1); background: var(--surface-2); }
-.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:disabled { opacity: .62; cursor: not-allowed; }
 .iconbtn { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid transparent; background: none; color: var(--text-2); border-radius: var(--radius); cursor: pointer; }
 .iconbtn:hover { background: var(--surface-2); color: var(--text-1); }
 .iconbtn[aria-pressed="true"] { color: var(--ochre); border-color: var(--line-strong); }
@@ -283,7 +283,7 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 .legend-strip { display: flex; align-items: center; gap: var(--spacing-04); color: var(--text-2); font-size: var(--fs-13); }
 .legend-strip .ramp { flex: none; width: 72px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgba(35,112,205,.5), #6aabf1, #c2812f, #ecd6aa); }
 .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--bg); border-top: 1px solid var(--line); z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
-.tabbar a { display: grid; justify-items: center; align-content: center; gap: var(--spacing-02); color: var(--text-3); text-decoration: none; font-size: var(--fs-11); }
+.tabbar a { display: grid; justify-items: center; align-content: center; gap: var(--spacing-02); color: var(--text-3); text-decoration: none; font-size: 12px; }
 .tabbar a[aria-current="page"] { color: var(--text-1); }
 .tabbar a[aria-current="page"] svg { color: var(--ochre); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--spacing-02); }
@@ -432,3 +432,6 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 .cmd-map-canvas { position: absolute; inset: 0; }
 .cmd-groups { display: grid; gap: var(--spacing-05); align-content: start; }
 @media (max-width: 1056px) { .cmd-split, .cmd-geo { grid-template-columns: 1fr; } .cmd-split > .card { position: static; } .command { padding: var(--spacing-05) var(--margin-mobile); } }
+/* readability: form text at body size, clearer placeholders */
+.select, textarea.select, input.select { font-size: var(--type-body); }
+.select::placeholder, textarea::placeholder, input::placeholder { color: var(--text-3); opacity: 1; }
