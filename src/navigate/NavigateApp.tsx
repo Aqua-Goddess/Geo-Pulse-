@@ -48,11 +48,13 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const civic = useCivic(layers.test);
   const [civicSel, setCivicSel] = useState<CivicIssue | null>(null);
   const [noMap, setNoMap] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => setCollapsed(false), [tab, view, incident, civicSel]);
   const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
   const fc = useMemo(() => toFeatures(rows), [rows]);
 
   useEffect(() => {
-    const narrow = innerWidth < 760;
+    const narrow = innerWidth < 760 || document.documentElement.classList.contains("mobile");
     if (!webglAvailable()) { setNoMap(true); return; }
     const map = createMap(el.current!, { padding: narrow ? { top: 64, bottom: 330, left: 16, right: 16 } : { top: 40, bottom: 40, left: 440, right: 40 } });
     document.title = "GeoPulse Navigate · Tel Aviv-Yafo";
@@ -174,8 +176,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           </> : <p className="muted">Shared reporting is not connected in this version.</p>}
         </div>
       )}
-      <section className={`sheet ${tab === "map" && !view && !incident ? "peek" : ""}`} aria-label="Details">
-        <div className="handle" aria-hidden />
+      <section className={`sheet ${tab === "map" && !view && !incident ? "peek" : ""} ${collapsed ? "collapsed" : ""}`} aria-label="Details">
+        <button className="handle-btn" aria-expanded={!collapsed} aria-label={collapsed ? "Expand panel" : "Collapse panel to see the map"} onClick={() => setCollapsed(!collapsed)}><span className="handle" aria-hidden /></button>
         {tab === "map" && incident && <IncidentSheet i={incident} onClose={() => setIncident(null)} />}
         {tab === "map" && !view && !incident && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}

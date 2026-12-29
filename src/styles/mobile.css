@@ -1,0 +1,72 @@
+/* Collapsible sheet handle (all builds): a 44px tap target around the 40px grip */
+.sheet .handle-btn { display: grid; place-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; position: sticky; top: 0; z-index: 1; background: var(--surface-1); }
+.sheet .handle-btn .handle { margin: 0; }
+.sheet .handle-btn:focus-visible { outline: 2px solid var(--ochre); outline-offset: -2px; }
+.sheet.collapsed { max-height: 44px !important; overflow: hidden; }
+.sheet.collapsed .sheet-body, .sheet.collapsed .crosshair { display: none; }
+
+/* ---- Mobile prototype build only (html.mobile) ----
+   Phone layout at every width. On wide screens the app sits in a centred phone-sized frame for presenting. */
+html.mobile, html.mobile body { height: 100%; overscroll-behavior: none; background: #050402; }
+html.mobile body { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+html.mobile {
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  --tab-h: calc(64px + var(--safe-b));
+}
+html.mobile .nav-app { height: 100dvh; }
+
+/* top bar and floating controls clear the notch / status bar */
+html.mobile .nav-top { top: calc(var(--spacing-04) + var(--safe-t)); left: calc(var(--spacing-04) + var(--safe-l)); right: calc(var(--spacing-04) + var(--safe-r)); width: auto; }
+html.mobile .nav-fabs { top: calc(68px + var(--safe-t)); right: calc(var(--spacing-04) + var(--safe-r)); }
+html.mobile .nav-layers { top: calc(68px + var(--safe-t)); right: calc(68px + var(--safe-r)); max-height: calc(100dvh - var(--tab-h) - 96px - var(--safe-t)); }
+html.mobile .fab { width: 48px; height: 48px; box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: transform var(--t-fast) var(--ease), background var(--t-fast); }
+html.mobile .fab:active { transform: scale(.94); background: var(--surface-3); }
+html.mobile .fab.gm-toggle { display: none; } /* Google basemap needs a key this build does not carry */
+
+/* bottom sheet above the tab bar; never taller than the space under the search bar */
+html.mobile .sheet { left: var(--safe-l); right: var(--safe-r); width: auto; bottom: var(--tab-h); border-radius: 16px 16px 0 0; border: 0; border-top: 1px solid var(--line-strong);
+  max-height: calc(100dvh - var(--tab-h) - 132px - var(--safe-t)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.mobile .sheet.peek { max-height: min(46dvh, calc(100dvh - var(--tab-h) - 132px - var(--safe-t))); }
+html.mobile .sheet-body { padding: var(--spacing-03) var(--margin-mobile) var(--spacing-06); }
+
+
+
+/* persistent tab bar: six equal columns, labels never clipped, home indicator respected */
+html.mobile .tabbar { left: 0; right: 0; width: auto; bottom: 0; height: var(--tab-h); padding: 0 var(--safe-r) var(--safe-b) var(--safe-l); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: rgba(11,12,10,.96); backdrop-filter: blur(12px); }
+html.mobile .tabbar a { min-width: 0; min-height: 56px; padding: 0 2px; text-align: center; line-height: 1.1; white-space: nowrap; letter-spacing: -.01em; position: relative; transition: color var(--t-fast); }
+html.mobile .tabbar a span { max-width: 100%; overflow: hidden; text-overflow: clip; }
+html.mobile .tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 2px; border-radius: 0 0 2px 2px; background: var(--ochre); }
+html.mobile .tabbar a:active svg { transform: scale(.9); }
+html.mobile .tabbar svg { transition: transform var(--t-fast) var(--ease); }
+@media (max-width: 340px) { html.mobile .tabbar a { white-space: normal; font-size: 11px; line-height: 12px; gap: 2px; } html.mobile .tabbar a span { overflow: visible; } }
+
+/* touch: 44px minimum targets, 16px inputs so iOS does not zoom on focus */
+html.mobile .nav-app button, html.mobile .nav-app .btn, html.mobile .nav-app .chip, html.mobile .nav-app select, html.mobile .nav-app summary { min-height: 44px; }
+html.mobile .nav-app input:not([type="checkbox"]):not([type="radio"]), html.mobile .nav-app textarea, html.mobile .nav-app select { font-size: 16px; }
+html.mobile .nav-app .check { min-height: 44px; align-items: center; }
+html.mobile .nav-app input[type="checkbox"] { width: 20px; height: 20px; }
+html.mobile .nav-app summary { display: flex; align-items: center; cursor: pointer; }
+html.mobile .btn:active, html.mobile .chip:active { transform: scale(.98); }
+html.mobile .btn, html.mobile .chip { transition: transform var(--t-fast) var(--ease), background var(--t-fast), border-color var(--t-fast); }
+html.mobile .seg-scroll { scrollbar-width: none; scroll-snap-type: x proximity; }
+html.mobile .seg-scroll::-webkit-scrollbar { display: none; }
+html.mobile .seg-scroll .chip { scroll-snap-align: start; }
+html.mobile .nav-search .results { max-height: 50dvh; overflow: auto; }
+html.mobile .nav-app .maplibregl-ctrl-bottom-right { bottom: var(--tab-h); right: var(--safe-r); }
+html.mobile .crosshair { top: 34%; }
+html.mobile .seg-scroll .chip { flex: none; }
+html.mobile .nav-app { overflow-x: hidden; }
+
+/* wide screens: present the phone experience in a centred device-sized frame */
+@media (min-width: 760px) {
+  html.mobile body { display: grid; place-items: center; min-height: 100dvh; background: radial-gradient(ellipse at 50% 30%, #1a1d17 0%, #050402 70%); }
+  html.mobile .nav-app { position: relative; inset: auto; width: 400px; height: min(860px, calc(100dvh - 96px)); border-radius: 36px; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 10px #121410; transform: translateZ(0); }
+  html.mobile .nav-app::after { content: "GeoPulse · mobile web prototype"; position: absolute; left: 0; right: 0; bottom: -40px; text-align: center; color: var(--text-3); font-size: var(--fs-12); }
+  html.mobile .nav-app { overflow: visible; } html.mobile .nav-map { border-radius: 36px; overflow: hidden; }
+  html.mobile .tabbar { border-radius: 0 0 36px 36px; }
+  html.mobile .crosshair { position: absolute; }
+}
+@media (prefers-reduced-motion: reduce) { html.mobile * { transition: none !important; animation: none !important; } }
+/* keep the map usable under an open sheet: at most ~60% of the screen; the sheet scrolls, and the handle collapses it */
+html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(60dvh, calc(100dvh - var(--tab-h) - 132px - var(--safe-t))); }

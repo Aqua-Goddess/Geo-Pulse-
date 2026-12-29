@@ -8,6 +8,9 @@ import { backendReady } from "./services/backend";
 const IntelApp = lazy(() => import("./intel/IntelApp"));
 const NavigateApp = lazy(() => import("./navigate/NavigateApp"));
 const CommandApp = lazy(() => import("./command/CommandApp"));
+// Mobile build (VITE_MOBILE=1): the public app only; Intelligence and Command are not reachable from it.
+const MOBILE = import.meta.env.VITE_MOBILE === "1";
+if (MOBILE) document.documentElement.classList.add("mobile");
 const parse = () => { const [, app = "", ...rest] = location.hash.replace(/^#/, "").split("/"); return { app, rest }; };
 
 export default function App() {
@@ -18,7 +21,8 @@ export default function App() {
   if (data.status === "error") return <div className="page"><StateMessage kind="error">{data.message} Reload to try again.</StateMessage></div>;
   return (
     <Suspense fallback={<div className="page"><StateMessage kind="loading" /></div>}>
-      {h.app === "intel" ? <IntelApp crashes={data.crashes} meta={data.meta} route={h.rest} />
+      {MOBILE ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.app === "navigate" ? h.rest : ["map"]} />
+        : h.app === "intel" ? <IntelApp crashes={data.crashes} meta={data.meta} route={h.rest} />
         : h.app === "navigate" ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.rest} />
         : h.app === "command" ? <CommandApp crashes={data.crashes} />
         : <Launcher total={data.crashes.length} />}

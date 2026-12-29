@@ -295,6 +295,7 @@ test("journey: select points on the map, drag, add waypoints, nudge by keyboard,
   await tap(34.7806, 32.0809);
   await expect(page.locator(".gp-pt")).toHaveCount(2);
   await expect(page.getByText(/^1\.0 km · 5 min/)).toBeVisible();
+  await page.waitForFunction(() => !(window as any).__gpMap.isMoving()); // let the route fit finish before grabbing a pin
   const n0 = calls.length;
   // drag B: one request on drop, none while dragging
   const b = page.locator(".gp-pt.b"); const bb = (await b.boundingBox())!;
