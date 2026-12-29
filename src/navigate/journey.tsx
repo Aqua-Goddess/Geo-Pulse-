@@ -1,6 +1,7 @@
 // Journey planning inside GeoPulse: real route from the provider, turn instructions, historical crashes and
 // reported incidents near the route, and an optional foreground progress view. Not validated turn-by-turn guidance.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { crashesNearRoute, junctionSummaries, locateOnLine, type Crash } from "../data/aggregate";
 import { Icon } from "../ds/icons";
 import { fmt, StateMessage } from "../ds/components";
@@ -37,6 +38,7 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   const near = useMemo(() => (routeLine ? crashesNearRoute(crashes, routeLine.line, CORRIDOR_M).map((c) => ({ c, along: locateOnLine(c.lat!, c.lon!, routeLine.line).along })) : []), [routeLine, crashes]);
   const sev = useMemo(() => ({ f: near.filter((x) => x.c.severity === "1").length, s: near.filter((x) => x.c.severity === "2").length, l: near.filter((x) => x.c.severity === "3").length }), [near]);
   const [details, setDetails] = useState(false);
+  const [tipGone, setTipGone] = useState(false);
   useEffect(() => setDetails(false), [!!routeLine]); // a new trip opens as a slim strip so the map stays visible; mode changes keep the view
   const spots = useMemo(() => junctionSummaries(near.map((x) => x.c)).slice(0, 5), [near]);
   const [nearInc, setNearInc] = useState<(PublicIncident & { distance_m: number; along_m: number })[]>([]);
@@ -94,6 +96,11 @@ export function Journey({ crashes, me, onLocate, geoMsg, routeLine, setRouteLine
   return (
     <div className="sheet-body">
       {!prog && routeLine && state !== "error" && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={() => setDetails(false)} title="Shrink this panel to a summary so you can see the map">↓ Show map with summary</button>}
+      {!prog && (!a || !b) && !tipGone && map && createPortal(
+        <div className="map-tip" role="note">
+          <span>Tip: you can also tap directly on the map to set your {!a ? "start (A)" : "destination (B)"}.</span>
+          <button className="map-tip-x" aria-label="Dismiss tip" onClick={() => setTipGone(true)}>×</button>
+        </div>, map.getContainer())}
       {!prog && <div className="plan-box">
         <p className="instr" role="status">{!a ? "Search for your start, or tap the map to set A." : !b ? "Search for a destination, or tap the map to set B." : "Drag A or B on the map to adjust the route."}</p>
         <PlaceSearch placeholder="From: search a place" value={a?.name} onPick={(p) => { setA(p); if (b) plan(mode, { a: p, b, via: [] }); }} />

@@ -121,3 +121,9 @@ html.mobile .sheet-body { gap: var(--spacing-03); padding: var(--spacing-02) var
 .plan-box { display: grid; gap: var(--spacing-03); }
 .plan-box .instr { margin: 0; font-size: var(--type-body); color: var(--text-2); }
 .plan-box .btnrow { display: flex; gap: var(--spacing-03); }
+/* Journey: tip bubble on the map pointing out that the map can be tapped */
+.map-tip { position: absolute; z-index: 4; left: 50%; top: calc(132px + var(--safe-t, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 14px; background: #2b2416; color: var(--text-1); border: 1px solid var(--ochre); border-radius: 12px; font-size: 14px; line-height: 1.35; box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: tip-in .25s ease-out; }
+.map-tip::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: inherit; border-right: 1px solid var(--ochre); border-bottom: 1px solid var(--ochre); transform: translateX(-50%) rotate(45deg); }
+.map-tip-x { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-1); font-size: 20px; cursor: pointer; }
+@keyframes tip-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+@media (prefers-reduced-motion: reduce) { .map-tip { animation: none; } }
