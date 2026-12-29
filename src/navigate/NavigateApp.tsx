@@ -49,6 +49,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const [civicSel, setCivicSel] = useState<CivicIssue | null>(null);
   const [noMap, setNoMap] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [lgPos, setLgPos] = useState<{ x: number; y: number } | null>(null); // legend position after the user drags it
+  const lgDrag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   useEffect(() => setCollapsed(false), [tab, view, incident, civicSel]);
   const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
   const fc = useMemo(() => toFeatures(rows), [rows]);
@@ -191,8 +193,15 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           </> : <p className="muted">Shared reporting is not connected in this version.</p>}
         </div>
       )}
-      {(tab === "map" || tab === "journey") && <details className="map-legend">
-        <summary title="What the colours and shapes on the map mean">Legend</summary>
+      {(tab === "map" || tab === "journey") && <details className="map-legend" style={lgPos ? { left: lgPos.x, top: lgPos.y } : undefined}>
+        <summary title="Tap to open or close · drag to move it anywhere on the map"
+          onPointerDown={(e) => { const el = e.currentTarget.parentElement!; lgDrag.current = { px: e.clientX, py: e.clientY, x: el.offsetLeft, y: el.offsetTop, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerMove={(e) => { const d = lgDrag.current; if (!d) return; const dx = e.clientX - d.px, dy = e.clientY - d.py;
+            if (!d.moved && Math.hypot(dx, dy) < 5) return; d.moved = true;
+            const el = e.currentTarget.parentElement!, box = el.offsetParent as HTMLElement;
+            setLgPos({ x: Math.max(0, Math.min(box.clientWidth - el.offsetWidth, d.x + dx)), y: Math.max(0, Math.min(box.clientHeight - el.offsetHeight, d.y + dy)) }); }}
+          onPointerUp={() => { setTimeout(() => { lgDrag.current = null; }, 0); }}
+          onClick={(e) => { if (lgDrag.current?.moved) e.preventDefault(); }}>Legend</summary>
         <ul>
           {tab === "journey" && <>
             <li><i className="lg-line" aria-hidden />Your route</li>
