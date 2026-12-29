@@ -108,4 +108,9 @@ html.mobile .sheet:not(.peek):not(.collapsed) { max-height: min(60dvh, calc(100d
 .route-strip .rs-actions { display: grid; gap: 6px; }
 /* cross drawn inside the map at the centre of the visible area (see MapCross) */
 .crosshair.on-map, html.mobile .crosshair.on-map { position: absolute; z-index: 3; }
-html.mobile .tabbar { grid-template-columns: repeat(5, 1fr); } /* Map tab removed in the public mobile build */
+html.mobile .tabbar { grid-template-columns: repeat(4, 1fr); } /* Map tab removed in the public mobile build */
+/* Reports tab: New report / My reports switch at the top of the panel */
+.report-switch { padding-bottom: 0; }
+.report-switch .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.report-switch .seg button { min-height: 44px; font-size: var(--type-body); }
+.report-switch + .sheet-body { padding-top: var(--spacing-04); }

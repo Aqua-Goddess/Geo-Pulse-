@@ -229,6 +229,9 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
         {tab === "map" && !view && !incident && <MapHome viewKey={viewKey} setViewKey={setViewKey} rows={rows} geoMsg={geoMsg} onReport={() => nav("report")} />}
         {tab === "map" && view && <PlaceSheet view={view} crashes={crashes} meta={meta} onClose={() => setView(null)} onBack={fromJourney ? () => { setView(null); nav("journey"); } : undefined} />}
         {tab === "journey" && <Journey crashes={crashes} me={me} onLocate={locate} geoMsg={geoMsg} routeLine={routeLine} setRouteLine={(r, a, b) => { setRouteLine(r); setPins([...(a ? [{ ...a, role: "me" }] : []), ...(b ? [{ ...b, role: "dest" }] : [])]); }} onOpenPlace={(v) => { setView(v); setFromJourney(true); nav("map"); }} incidents={live.list} testMode={layers.test} onProgress={setProgress} PlaceSearch={PlaceSearch} map={ready ? mapRef.current : null} />}
+        {MOBILE && (tab === "report" || tab === "saved") && <div className="sheet-body report-switch"><div className="seg" role="group" aria-label="Reports">
+          <button aria-pressed={tab === "report"} onClick={() => { location.hash = "#/navigate/report"; }}>New report</button>
+          <button aria-pressed={tab === "saved"} onClick={() => { location.hash = "#/navigate/saved"; }}>My reports</button></div></div>}
         {tab === "report" && (backendReady ? <ConnectedReportFlow map={mapRef.current} testMode={layers.test} /> : <ReportFlow map={mapRef.current} />)}
         {tab === "civic" && (civicSel ? <CivicDetail issue={civicSel} crashes={crashes} onBack={() => setCivicSel(null)} />
           : <CivicList state={civic} crashes={crashes} testMode={layers.test} onOpen={(i) => { setCivicSel(i); mapRef.current?.easeTo({ center: [i.lon, i.lat], zoom: 16.5 }); }} />)}
@@ -237,8 +240,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       </section>
 
       <nav className="tabbar" aria-label="GeoPulse Navigate">
-        {([...(MOBILE ? [] : [["map", "Map", Icon.map]] as const), ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["civic", "Civic", Icon.community], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
-          <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
+        {([...(MOBILE ? [] : [["map", "Map", Icon.map]] as const), ["journey", "Journey", Icon.route], ["report", MOBILE ? "Reports" : "Report", Icon.flag], ["civic", "Civic", Icon.community], ...(MOBILE ? [] : [["saved", "My reports", Icon.reports]] as const), ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
+          <a key={k} href={`#/navigate/${k}`} aria-current={tab === k || (MOBILE && k === "report" && tab === "saved") ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
         ))}
       </nav>
     </div>
