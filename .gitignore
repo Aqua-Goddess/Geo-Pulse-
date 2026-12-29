@@ -6,3 +6,4 @@ playwright-report
 .env.*.local
 tsconfig.tsbuildinfo
 dist-mobile
+dist-connected

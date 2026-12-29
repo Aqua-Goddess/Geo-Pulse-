@@ -63,10 +63,20 @@ export function CivicList({ state, crashes, testMode, onOpen }: { state: ReturnT
               <span className="pills"><VerificationPill v={i.verification} /><ResolutionPill r={i.resolution} /></span>
               <span className="m">Reported {ago(i.submitted_at)} · updated {ago(i.last_update)}{i.corroborations ? ` · ${i.corroborations} ${i.corroborations === 1 ? "person sees" : "people see"} this too` : ""}</span>
               <span className="m">{near} recorded injury crash{near === 1 ? "" : "es"} within {CIVIC_RADIUS_M} m, 2020–2024</span>
+              <Steps i={i} />
+              <span className="m civic-more">View timeline of actions →</span>
             </button>);
         })}</div>}
     </div>
   );
+}
+
+// Progress at a glance; the full dated timeline is in the issue detail.
+const RANK: Record<Resolution, number> = { open: 0, acknowledged: 1, assigned: 1, in_progress: 2, resolved: 3, disputed: 2 };
+function Steps({ i }: { i: CivicIssue }) {
+  const r = RANK[i.resolution];
+  const steps: [string, boolean][] = [["Reported", true], ["Verified", i.verification === "verified" || r > 0], ["Accepted", r >= 1], ["In progress", r >= 2], ["Resolved", r >= 3 && i.resolution === "resolved"]];
+  return <ol className="civic-steps" aria-label="Progress">{steps.map(([n, done]) => <li key={n} className={done ? "done" : ""}>{n}</li>)}</ol>;
 }
 
 const STEP_LABEL = (e: TimelineEvent) =>

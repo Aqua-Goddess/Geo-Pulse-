@@ -435,3 +435,8 @@ textarea.select { height: auto; min-height: 80px; padding: var(--spacing-03); re
 /* readability: form text at body size, clearer placeholders */
 .select, textarea.select, input.select { font-size: var(--type-body); }
 .select::placeholder, textarea::placeholder, input::placeholder { color: var(--text-3); opacity: 1; }
+/* Civic list: progress steps + timeline affordance */
+.civic-steps { grid-column: 1 / -1; list-style: none; margin: 6px 0 0; padding: 0; display: flex; gap: 4px; }
+.civic-steps li { flex: 1; min-width: 0; font-size: var(--type-caption); color: var(--text-3); padding-top: 6px; border-top: 3px solid var(--line-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.civic-steps li.done { color: var(--text-1); border-top-color: var(--ochre); }
+.civic-more { grid-column: 1 / -1; color: var(--ochre) !important; }
