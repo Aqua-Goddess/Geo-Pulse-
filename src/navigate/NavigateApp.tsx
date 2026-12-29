@@ -67,8 +67,11 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       if (mapRef.current !== map) return; // a discarded map (StrictMode remount) finished loading late
       addCrashLayers(map, fc, "public");
       // public view: density first; individual places appear when zoomed in; no cluster badges
-      for (const id of ["gp-clusters", "gp-cluster-count"]) map.setLayoutProperty(id, "visibility", "none");
-      for (const id of ["gp-junctions", "gp-junction-count", "gp-points"]) map.setLayerZoomRange(id, 14, 24);
+      // (mobile shows only the route's crashes, so it keeps cluster counts and dots at every zoom)
+      if (!MOBILE) {
+        for (const id of ["gp-clusters", "gp-cluster-count"]) map.setLayoutProperty(id, "visibility", "none");
+        for (const id of ["gp-junctions", "gp-junction-count", "gp-points"]) map.setLayerZoomRange(id, 14, 24);
+      }
       map.addSource("gp-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "gp-route", type: "line", source: "gp-route", paint: { "line-color": "#c2812f", "line-width": 5, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } }, "gp-junctions");
       map.addSource("gp-pins", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -123,7 +126,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
     return () => { setReady(false); mapRef.current = null; safeRemove(map); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready && mapRef.current) setCrashData(mapRef.current, fc); }, [fc, ready]);
-  useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density && !MOBILE ? "visible" : "none"); }, [layers.density, ready]);
+  useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density ? "visible" : "none"); }, [layers.density, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
     const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in My reports
@@ -215,7 +218,8 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           <li><i className="lg-dot" style={{ background: SEV_HEX[3], width: 7, height: 7 }} aria-hidden />Light crash</li>
           <li><i className="lg-ring" aria-hidden>3</i>Junction: number of crashes</li>
           <li><i className="lg-inc" aria-hidden>!</i>Hazard reported to GeoPulse</li>
-          {!MOBILE && <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>}
+          <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>
+          {MOBILE && <li><i className="lg-ring" style={{ borderColor: "#5b604f", background: "#2a2e25" }} aria-hidden>12</i>Group of crashes: zoom in to see them</li>}
         </ul>
         <p>Injury crashes recorded 2020–2024 (CBS). Past records, not a safety rating. Tap a mark for details.</p>
       </details>}
