@@ -2,12 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import maplibregl from "maplibre-gl";
-import { applyFilters, countBy, DEFAULT_FILTERS, recordsAt, share, toFeatures, type Crash, type Filters } from "../data/aggregate";
+import { applyFilters, crashesNearRoute, countBy, DEFAULT_FILTERS, recordsAt, share, toFeatures, type Crash, type Filters } from "../data/aggregate";
 import type { Meta } from "../data/useData";
 import { Icon, Logo } from "../ds/icons";
 import { MyMapsExport } from "../ds/MyMapsExport";
 import { GoogleView, MapCross, visibleCentre } from "./GoogleView";
-import { Journey, type Progress } from "./journey";
+import { CORRIDOR_M, Journey, type Progress } from "./journey";
+// Mobile (public) build: no stand-alone safety map; crashes appear only along a planned route.
+const MOBILE = import.meta.env.VITE_MOBILE === "1";
 import { journeyPicking } from "./mapPlanner";
 import { CivicDetail, CivicList, useCivic } from "./civic";
 import type { CivicIssue } from "../services/backend";
@@ -29,7 +31,7 @@ const VIEWS: Record<string, Filters> = {
 const VIEW_NAME: Record<string, string> = { all: "All injury crashes", serious: "Serious injuries", pedestrian: "Pedestrians hit" };
 
 export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]; meta: Meta; route: string[] }) {
-  const tab = (["map", "journey", "report", "civic", "saved", "about"].includes(route[0]) ? route[0] : "map") as Tab;
+  const tab = (["map", "journey", "report", "civic", "saved", "about"].includes(route[0]) ? route[0] : MOBILE ? "journey" : "map") as Tab;
   const el = useRef<HTMLDivElement>(null); const mapRef = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
   const [viewKey, setViewKey] = useState<keyof typeof VIEWS>("all");
@@ -53,7 +55,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
   const lgDrag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   useEffect(() => setCollapsed(false), [tab, view, incident, civicSel]);
   const rows = useMemo(() => applyFilters(crashes, { ...VIEWS[viewKey], severities: VIEWS[viewKey].severities.filter((k) => layers.sev[k as Sev]) }), [crashes, layers.sev, viewKey]);
-  const fc = useMemo(() => toFeatures(rows), [rows]);
+  const fc = useMemo(() => toFeatures(!MOBILE ? rows : routeLine ? crashesNearRoute(rows, routeLine.line, CORRIDOR_M) : []), [rows, routeLine]);
 
   useEffect(() => {
     const narrow = innerWidth < 760 || document.documentElement.classList.contains("mobile");
@@ -121,7 +123,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
     return () => { setReady(false); mapRef.current = null; safeRemove(map); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready && mapRef.current) setCrashData(mapRef.current, fc); }, [fc, ready]);
-  useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density ? "visible" : "none"); }, [layers.density, ready]);
+  useEffect(() => { const m = mapRef.current; if (ready && m) m.setLayoutProperty("gp-density", "visibility", layers.density && !MOBILE ? "visible" : "none"); }, [layers.density, ready]);
   useEffect(() => {
     const m = mapRef.current; if (!ready || !m) return;
     const list = layers.incidents ? live.list.filter((i) => i.incident !== "cleared") : []; // a cleared hazard leaves the public map; the reporter still sees it in My reports
@@ -213,7 +215,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
           <li><i className="lg-dot" style={{ background: SEV_HEX[3], width: 7, height: 7 }} aria-hidden />Light crash</li>
           <li><i className="lg-ring" aria-hidden>3</i>Junction: number of crashes</li>
           <li><i className="lg-inc" aria-hidden>!</i>Hazard reported to GeoPulse</li>
-          <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>
+          {!MOBILE && <li><span className="ramp lg-ramp" aria-hidden />Brighter = more crashes nearby</li>}
         </ul>
         <p>Injury crashes recorded 2020–2024 (CBS). Past records, not a safety rating. Tap a mark for details.</p>
       </details>}
@@ -231,7 +233,7 @@ export default function NavigateApp({ crashes, meta, route }: { crashes: Crash[]
       </section>
 
       <nav className="tabbar" aria-label="GeoPulse Navigate">
-        {([["map", "Map", Icon.map], ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["civic", "Civic", Icon.community], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
+        {([...(MOBILE ? [] : [["map", "Map", Icon.map]] as const), ["journey", "Journey", Icon.route], ["report", "Report", Icon.flag], ["civic", "Civic", Icon.community], ["saved", "My reports", Icon.reports], ["about", "About", Icon.info]] as const).map(([k, n, Ic]) => (
           <a key={k} href={`#/navigate/${k}`} aria-current={tab === k ? "page" : undefined} onClick={() => { if (k !== "map") setView(null); setIncident(null); }}><Ic size={22} /><span>{n}</span></a>
         ))}
       </nav>

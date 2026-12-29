@@ -21,7 +21,7 @@ export default function App() {
   if (data.status === "error") return <div className="page"><StateMessage kind="error">{data.message} Reload to try again.</StateMessage></div>;
   return (
     <Suspense fallback={<div className="page"><StateMessage kind="loading" /></div>}>
-      {MOBILE ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.app === "navigate" ? h.rest : ["map"]} />
+      {MOBILE ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.app === "navigate" ? h.rest : ["journey"]} />
         : h.app === "intel" ? <IntelApp crashes={data.crashes} meta={data.meta} route={h.rest} />
         : h.app === "navigate" ? <NavigateApp crashes={data.crashes} meta={data.meta} route={h.rest} />
         : h.app === "command" ? <CommandApp crashes={data.crashes} />
