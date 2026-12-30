@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GeoPulse — Interactive Presentation</title><meta name="description" content="GeoPulse — an independent product design and technical feasibility proposition by Ranjana Majumdar.">
+<link rel="preload" as="image" href="slides/s01.jpg">
+<style>
+:root{--bg:#0b0c0a;--ink:#d0cec5;--mute:#9a988d;--ochre:#c2812f;--line:#2f332a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Avenir Next",Avenir,"Helvetica Neue",Arial,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#view{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:12px;touch-action:pan-y}
+#stage{position:relative;aspect-ratio:16/9;width:min(100%,calc((100dvh - 76px)*16/9));background:#000;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+body.fs #stage{width:min(100vw,calc(100dvh*16/9))} body.fs #view{padding:0} body.fs #bar{display:none}
+#stage img.slide{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+#stage a.hot{position:absolute;display:block;border-radius:2px;outline-offset:2px}
+#stage a.hot:hover,#stage a.hot:focus-visible{background:rgba(106,171,241,.14);outline:1.5px solid rgba(106,171,241,.75)}
+#stage video{position:absolute;background:#000;object-fit:contain}
+#bar{height:56px;display:flex;align-items:center;gap:8px;padding:0 12px calc(env(safe-area-inset-bottom)) 12px;border-top:1px solid var(--line)}
+button{font:inherit;color:var(--ink);background:#1a1d17;border:1px solid #474c3f;border-radius:8px;height:40px;min-width:44px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--ochre)} button:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+#count{min-width:64px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+.sp{flex:1} .brand{font-weight:600;letter-spacing:.02em} .brand small{color:var(--mute);font-weight:400;margin-left:6px}
+#grid{position:fixed;inset:0 0 56px 0;background:rgba(11,12,10,.97);overflow:auto;padding:20px;display:none;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;align-content:start;z-index:5}
+#grid.open{display:grid} #grid button{height:auto;padding:0;background:none;border:2px solid transparent;border-radius:6px;overflow:hidden;text-align:left}
+#grid button[aria-current=true]{border-color:var(--ochre)} #grid img{width:100%;display:block;aspect-ratio:16/9} #grid span{display:block;padding:4px 6px;color:var(--mute);font-size:13px}
+@media (max-width:600px){.brand small,.hide-s{display:none} #bar{gap:6px;padding:0 8px} button{padding:0 10px} #view{padding:6px}}
+</style></head><body>
+<div id="app"><div id="view"><div id="stage" aria-live="polite"></div></div>
+<div id="bar"><span class="brand">GeoPulse<small>Interactive presentation</small></span><span class="sp"></span>
+<button id="prev" aria-label="Previous slide">‹</button><span id="count">1 / 16</span><button id="next" aria-label="Next slide">›</button>
+<span class="sp"></span><button id="menu" aria-label="All slides" aria-expanded="false">▦<span class="hide-s"> Slides</span></button><button id="full" aria-label="Full screen">⤢<span class="hide-s"> Full screen</span></button></div>
+<div id="grid" role="dialog" aria-label="All slides"></div></div>
+<script>
+const N=16, M={"links": {"1": [], "2": [], "3": [], "4": [], "5": [], "6": [{"href": "https://data.gov.il/datasets/lamas/2023-puf?utm_source=chatgpt.com", "text": "Israel Central Bureau of Statistics (CBS)", "x": 0.09302631855360674, "y": 0.6995510096495733, "w": 0.21464079410098003, "h": 0.02685184213515329}, {"href": "https://www.openstreetmap.org/?utm_source=chatgpt.com", "text": "OpenStreetMap", "x": 0.09302631855360674, "y": 0.7335633327324984, "w": 0.08665384621394365, "h": 0.02685184213515329}, {"href": "https://openfreemap.org/?utm_source=chatgpt.com", "text": "OpenFreeMap", "x": 0.09302631855360674, "y": 0.7675756558154235, "w": 0.0778729219156259, "h": 0.02685184213515329}, {"href": "https://openrouteservice.org/?utm_source=chatgpt.com", "text": "openrouteservice", "x": 0.09302631855360674, "y": 0.8015880560603666, "w": 0.09656600224796662, "h": 0.02685184213515329}], "7": [], "8": [], "9": [{"href": "https://aqua-goddess.github.io/GeoPulse-Intelligence/#/", "text": "GeoPulse Intelligence", "x": 0.19, "y": 0.795, "w": 0.55, "h": 0.045}, {"href": "https://aqua-goddess.github.io/Geo-Pulse-/mobile/#/navigate/civic", "text": "GeoPulse Navigate & Civic", "x": 0.19, "y": 0.848, "w": 0.62, "h": 0.045}], "10": [], "11": [{"href": "https://www.who.int/publications/i/item/9789240086517/?utm_source=chatgpt.com", "text": "Available online", "x": 0.6748959004644548, "y": 0.2461349545176201, "w": 0.10271825485010778, "h": 0.041666679527003}, {"href": "https://www.cbs.gov.il/he/mediarelease/DocLib/2025/230/27_25_230b.pdf?utm_source=chatgpt.com", "text": "Available", "x": 0.8832296967710394, "y": 0.3239127254365518, "w": 0.05944836968599302, "h": 0.041666679527003}, {"href": "https://www.cbs.gov.il/he/mediarelease/DocLib/2025/230/27_25_230b.pdf?utm_source=chatgpt.com", "text": "online", "x": 0.07985858887141936, "y": 0.3628016108960177, "w": 0.03980316316057023, "h": 0.041666679527003}, {"href": "https://www.tel-aviv.gov.il/Contact/Pages/106.aspx?utm_source=chatgpt.com", "text": "Available online", "x": 0.5118430583179626, "y": 0.48237654231441607, "w": 0.10271834165759239, "h": 0.041666679527003}, {"href": "https://www.tel-aviv.gov.il/en/contactus/Pages/MunicipalServiceCenter.aspx?utm_source=chatgpt.com", "text": "English version", "x": 0.4545024611658037, "y": 0.521265427773882, "w": 0.09645205657347941, "h": 0.041666679527003}, {"href": "https://library.mevaker.gov.il/sites/DigitalLibrary/Documents/2024/Road-Safety/2024-Road-Safety-Taktzir-EN.pdf?utm_source=chatgpt.com", "text": "Available online", "x": 0.6626654203426743, "y": 0.6409566423534292, "w": 0.10271834165759239, "h": 0.04166671810801201}, {"href": "https://library.mevaker.gov.il/sites/DigitalLibrary/Documents/2024/Road-Safety/2024-Road-Safety-Taktzir-EN.pdf?utm_source=chatgpt.com#page=31", "text": "Available online", "x": 0.21189932692948732, "y": 0.8384258207569533, "w": 0.10271834165759239, "h": 0.04166671810801201}], "12": [], "13": [], "14": [], "15": [], "16": []}, "video": {"slide": 9, "x": 0.1642958748221906, "y": 0.04740834386852086, "w": 0.6714082503556188, "h": 0.6713021491782554}};
+const st=document.getElementById('stage'), cnt=document.getElementById('count'), grid=document.getElementById('grid');
+const pad=n=>String(n).padStart(2,'0'); let cur=1, vid=null;
+const pct=o=>`left:${o.x*100}%;top:${o.y*100}%;width:${o.w*100}%;height:${o.h*100}%`;
+function show(n,push=true){n=Math.max(1,Math.min(N,n)); if(vid){vid.pause();} cur=n; st.innerHTML='';
+ const im=new Image(); im.className='slide'; im.src=`slides/s${pad(n)}.jpg`; im.alt=`Slide ${n} of ${N}`; st.appendChild(im);
+ (M.links[n]||[]).forEach(l=>{const a=document.createElement('a');a.className='hot';a.href=l.href;a.target='_blank';a.rel='noopener';a.title=l.text+' — opens in a new tab';a.setAttribute('aria-label',l.text);a.style.cssText=pct(l);st.appendChild(a)});
+ if(n===M.video.slide){vid=document.getElementById('v')||Object.assign(document.createElement('video'),{id:'v',src:'geopulse.mp4',poster:'poster.jpg',controls:true,preload:'metadata',playsInline:true});vid.style.cssText=pct(M.video);vid.setAttribute('aria-label','GeoPulse video');st.appendChild(vid)}
+ cnt.textContent=`${n} / ${N}`; document.getElementById('prev').disabled=n===1; document.getElementById('next').disabled=n===N;
+ if(push) history.replaceState(null,'','#'+n);
+ [n+1,n-1].forEach(k=>{if(k>=1&&k<=N){new Image().src=`slides/s${pad(k)}.jpg`}});
+ [...grid.children].forEach((b,i)=>b.setAttribute('aria-current',i+1===n));}
+for(let i=1;i<=N;i++){const b=document.createElement('button');b.innerHTML=`<img loading="lazy" src="slides/t${pad(i)}.jpg" alt=""><span>${i}</span>`;b.setAttribute('aria-label','Go to slide '+i);b.onclick=()=>{toggleGrid(false);show(i)};grid.appendChild(b)}
+function toggleGrid(o){o=o??!grid.classList.contains('open');grid.classList.toggle('open',o);document.getElementById('menu').setAttribute('aria-expanded',o)}
+document.getElementById('prev').onclick=()=>show(cur-1); document.getElementById('next').onclick=()=>show(cur+1);
+document.getElementById('menu').onclick=()=>toggleGrid();
+const fs=()=>{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen||(()=>document.body.classList.toggle('fs'))).call(e)}};
+document.getElementById('full').onclick=fs; document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('fs',!!document.fullscreenElement));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='VIDEO'&&[' ','ArrowLeft','ArrowRight'].includes(e.key))return;
+ if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(cur+1)} else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(cur-1)}
+ else if(e.key==='Home')show(1); else if(e.key==='End')show(N); else if(e.key==='f'||e.key==='F')fs(); else if(e.key==='Escape')toggleGrid(false); else if(e.key==='g')toggleGrid();});
+let tx=null; document.getElementById('view').addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+document.getElementById('view').addEventListener('touchend',e=>{if(tx===null||e.target.tagName==='VIDEO')return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)show(cur+(d<0?1:-1));tx=null});
+window.addEventListener('hashchange',()=>show(parseInt(location.hash.slice(1))||1,false));
+show(parseInt(location.hash.slice(1))||1,false);
+</script></body></html>
